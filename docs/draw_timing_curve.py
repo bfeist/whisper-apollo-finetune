@@ -1,6 +1,7 @@
-"""Reproduce the illustrated Apollo 13 clock example from local run receipts."""
+"""Draw Figure 4 from the saved Apollo 11 reel 173-AAA timing and reference receipts."""
 import argparse
 from collections import Counter
+import csv
 import gzip
 import hashlib
 import json
@@ -11,141 +12,151 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 
-def hms(t):
-    s = int(t)
-    return f"{s//3600:02d}:{s//60%60:02d}:{s%60:02d}"
+REEL = "173-AAA"
+IDENTITY = "625ea3f0e6dbacc4"
+EXAMPLE_LINE = 8408
+CLOCK_SHA = "675837e4991a9ea81c64085c73ca2bbc38deb55a4df5eb82ab88aa4d02fa213d"
+
+
+def checked(path, digest):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"Evidence checksum mismatch for {path.name}")
+    return data
+
+
+def timestamp(seconds, decimals=0):
+    scale = 10 ** decimals
+    whole, fraction = divmod(round(seconds * scale), scale)
+    hours, rest = divmod(whole, 3600)
+    minutes, secs = divmod(rest, 60)
+    stamp = f"{hours:02d}:{minutes:02d}:{secs:02d}"
+    return stamp + (f".{fraction:0{decimals}d}" if decimals else "")
 
 
 def main():
-    argp = argparse.ArgumentParser(description=__doc__)
-    argp.add_argument("evidence", type=Path, help="Project directory containing inputs/ and runs/")
-    argp.add_argument("--output", type=Path, default=Path("docs/figures/figure04_timing_curve"))
-    args = argp.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("evidence", type=Path, help="Project directory containing inputs and runs")
+    parser.add_argument("--output", type=Path, default=Path("docs/figures/figure04_timing_curve"))
+    args = parser.parse_args()
     root = args.evidence.resolve()
     sys.path.insert(0, str(root))
     from sg_hgx import anchor_points, finished_source, load_references, predict, tokens
     from tape_clock import clock_get, fit_clock
 
-    reel = "426-AAA-tr3"
-    identity = "1545e42ff2c2f0e4"
-    source_dir = next((root / "runs/sg/timings").glob(f"*/sources/sg13/{reel}/{identity}/source.json")).parent
-    source, receipts = finished_source(source_dir)
-    sample_rate = source["sample_rate"]
+    base = root / "runs/sg"
+    key = f"sg11/{REEL}"
+    with (root / "inputs/sg_runs/sources.tsv").open(encoding="utf-8-sig") as handle:
+        catalog, = (r for r in csv.DictReader(handle, delimiter="\t") if r["key"] == key)
+    assert (catalog["mission"], catalog["reel"], catalog["feed"]) == ("11", REEL, "commentary_with_sg")
+    source_file, = (base / "timings").glob(f"*/sources/{key}/{IDENTITY}/source.json")
+    source, receipts = finished_source(source_file.parent)
+    folder = base / "hgx-drift/11" / REEL / IDENTITY
+    report = json.loads((folder / "report.json").read_bytes())
+    assert report["clock_sha256"] == CLOCK_SHA
+    clock = json.loads(checked(folder / "clock.json", CLOCK_SHA))
+    assert source["key"] == clock["source"] == report["source"] == key
+    assert source["identity_id"] == clock["identity"] == report["identity"] == IDENTITY
+    assert source["content_sha256"] == clock["source_sha256"] == report["source_sha256"]
+    rate = source["sample_rate"]
     segments = []
     for path, receipt in receipts:
-        buf = path.with_name("segments.jsonl.gz").read_bytes()
-        assert hashlib.sha256(buf).hexdigest() == receipt["segments_sha256"]
+        buf = checked(path.with_name("segments.jsonl.gz"), receipt["segments_sha256"])
         segments.extend(json.loads(line) for line in gzip.decompress(buf).splitlines())
+    assert len(receipts) == report["chunks"] and len(segments) == report["segments"]
     segments.sort(key=lambda s: (s["sf"], s["ef"]))
-    (events, _, grams, ref_sha), _ = load_references("13")
-    saved = json.loads((root / f"runs/sg/hgx-drift/13/{reel}/{identity}/clock.json").read_bytes())
-    points = anchor_points(segments, sample_rate, grams)
-    reproduced = json.loads(json.dumps(fit_clock(points, predict)))
-    assert ref_sha == saved["reference_sha256"] and all(saved[k] == v for k,v in reproduced.items())
-    duration = receipts[-1][1]["nominal_frames"][1] / sample_rate
-    counts = Counter(line for _, _, line in points)
-    points = [(t, g, line) for t,g,line in points if counts[line] == 1]
-    fit = [(t,g,l) for t,g,l in points if l % 8 >= 2]
-    val = [(t,g,l) for t,g,l in points if l % 8 == 1]
-    test = [(t,g,l) for t,g,l in points if l % 8 == 0]
-    times = [a[0] for a in fit]
-    tex, gex, lex = next(p for p in test if p[2] == 10480)
-    chosen = next(s for s in segments if s["sf"]/sample_rate == tex)
-    words = tokens(chosen["text"])
-    phrase = next(gram for i in range(min(4,len(words)-5))
-                  if grams.get(gram := tuple(words[i:i+6])) == (gex,lex))
-    ref = next(e for e in events if e[1] == lex)
-    assert any(tuple(ref[4][i:i+6]) == phrase for i in range(len(ref[4])-5))
-    example = clock_get(tex,saved["pieces"])
-    assert example is not None
+    (events, _, grams, reference_sha), _ = load_references("11")
+    assert reference_sha == clock["reference_sha256"] == report["reference_sha256"]
+    raw = anchor_points(segments, rate, grams)
+    rebuilt = json.loads(json.dumps(fit_clock(raw, predict)))
+    assert all(clock[k] == v for k, v in rebuilt.items())
+    frequency = Counter(line for _, _, line in raw)
+    points = [p for p in raw if frequency[p[2]] == 1]
+    fit = [p for p in points if p[2] % 8 >= 2]
+    validation = [p for p in points if p[2] % 8 == 1]
+    test = [p for p in points if p[2] % 8 == 0]
+    times = [p[0] for p in fit]
+    tape, get, line = next(p for p in test if p[2] == EXAMPLE_LINE)
+    segment, = (s for s in segments if s["sf"] / rate == tape)
+    words = tokens(segment["text"])
+    reference, = (e for e in events if e[1] == line)
+    phrases = {tuple(words[i:i+6]) for i in range(min(4, len(words)-5))}
+    assert any(grams.get(p) == (get, line) and any(tuple(reference[4][i:i+6]) == p
+               for i in range(len(reference[4])-5)) for p in phrases)
+    estimate = clock_get(tape, clock["pieces"])
+    assert estimate is not None and predict(tape, fit, times) is None
 
-    dark, grey, teal, blue, ochre = "#172b43", "#465c73", "#007e7e", "#3d6fad", "#9d5b16"
-    muted, grid = "#9cadbc", "#dbe3eb"
-    plt.rcParams.update({"font.family":"DejaVu Sans", "font.size":12, "text.color":dark,
-                         "axes.labelcolor":dark, "xtick.color":grey, "ytick.color":grey,
-                         "axes.spines.top":False, "axes.spines.right":False, "svg.fonttype":"none"})
-    fig = plt.figure(figsize=(12,10), facecolor="#ffffff")
-    ax = fig.add_axes((.10,.375,.85,.296))
-    bx = fig.add_axes((.10,.13,.85,.14), sharex=ax)
-    fig.text(.055,.965,"How a transcript puts a tape on mission time",fontsize=25,weight="bold",va="top")
-    fig.text(.055,.920,"APOLLO 13  /  REEL 426-AAA, TRACK 3  /  6 H 31 MIN OF RECORDING",
-             fontsize=11,weight="bold",color=teal,va="top")
-    fig.text(.055,.874,"1   Match a distinctive six-word phrase",fontsize=14,weight="bold")
-    fig.text(.055,.830,f'Whisper  {hms(tex)}.{round((tex%1)*100):02d} into file     +     Historical transcript  GET {hms(gex)}',
-             fontsize=13)
-    fig.text(.055,.790,f'The same phrase:  “{" ".join(phrase)}”    →    one anchor linking the two clocks',
-             fontsize=13,color=grey)
-    fig.text(.055,.728,"2   Follow the offset, not the absolute clock",fontsize=14,weight="bold")
-    fig.text(.055,.698,"A flat line would mean a fixed offset. A changing offset may reflect drift, discontinuities, or transcript timing noise.",
-             fontsize=11,color=grey)
-    zero=448400.0
-    ylo,yhi=-14,11
-    offscale=sum(not ylo <= g-t-zero <= yhi for t,g,_ in points)
+    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 12,
+                         "svg.fonttype": "none", "svg.hashsalt": "apollo11-173-figure4",
+                         "axes.spines.top": False, "axes.spines.right": False})
+    ink, muted, teal, blue, grid = "#172f43", "#435970", "#137367", "#336ba0", "#d9dfe2"
+    fig = plt.figure(figsize=(10.3, 8.5), facecolor="white")
+    fig.text(.055,.965,"Mapping Apollo 11 reel 173-AAA to mission time", va="top", fontsize=22, weight="bold", color=ink)
+    fig.text(.055,.906,"A six-word match near the start of a Whisper segment identifies one historical transcript line.", color=muted)
+    fig.text(.055,.856,f"Whisper on tape   {timestamp(tape, 2)}", color=ink, fontsize=15, weight="bold")
+    fig.text(.515,.856,f"Historical transcript   GET {timestamp(get)}", color=ink, fontsize=15, weight="bold")
+    fig.text(.055,.815,f"Same words, two timestamps. Line {line:,} was held out to test the clock.", color=muted)
+    ax = fig.add_axes([.118,.435,.848,.324])
+    bx = fig.add_axes([.118,.152,.848,.146], sharex=ax)
+    duration = source["frames"] / rate / 60
     for a in (ax,bx):
+        a.grid(color=grid, lw=.7)
         a.set_axisbelow(True)
-        a.grid(axis="both",color=grid,linewidth=.7)
+        a.set_xlim(0,duration)
         a.spines["left"].set_color(grid)
         a.spines["bottom"].set_color(grid)
-        a.set_xlim(0,duration)
-        for p in saved["pieces"]:
-            ks = p["knots"]
-            if p["usable"]:
-                a.axvspan(ks[0][0],ks[-1][0],color=teal,alpha=.08,lw=0)
-    for pts,c,marker in ((fit,muted,"o"),(val,ochre,"x"),(test,blue,".")):
-        ax.scatter([t for t,_,_ in pts],[g-t-zero for t,g,_ in pts],color=c,marker=marker,s=15,
-                   alpha=.85,linewidths=.8,zorder=3)
-    for p in saved["pieces"]:
-        x,y=zip(*p["knots"])
-        ax.plot(x,[z-zero for z in y],color=teal if p["usable"] else grey,
-                lw=2.1 if p["usable"] else 1.35,ls="-" if p["usable"] else "--",
-                marker="." if p["usable"] else None,zorder=4)
-    ax.scatter([tex],[gex-tex-zero],s=155,facecolor="none",edgecolor=dark,lw=1.4,zorder=6)
-    ax.annotate("Example above",xy=(tex,gex-tex-zero),xytext=(tex+350,6.6),
-                arrowprops={"arrowstyle":"-","color":dark},fontsize=10,color=dark)
-    ax.set_ylim(ylo,yhi)
-    ax.set_ylabel("GET minus tape time\nrelative to 124:33:20 (s)",labelpad=9)
-    ax.tick_params(axis="x",labelbottom=False)
-    handles=[Line2D([],[],marker="o",color=muted,linestyle="None",label="Fit anchor"),
-             Line2D([],[],marker="x",color=ochre,linestyle="None",label="Validation anchor"),
-             Line2D([],[],marker=".",color=blue,linestyle="None",label="Held-out anchor"),
-             Line2D([],[],color=teal,lw=2,label="Accepted curve"),
-             Line2D([],[],color=grey,ls="--",label="Rejected fit")]
-    ax.legend(handles=handles,loc="lower right",ncol=3,fontsize=9,framealpha=.92)
-    fig.text(.102,.350,f"{offscale} phrase matches lie outside the plotted vertical range. Blank and rejected spans have no curve prediction.",
-             fontsize=10,color=grey)
-    fig.text(.055,.310,"3   Test the accepted spans on unseen anchors",fontsize=14,weight="bold")
-    extra=0
-    for t,g,l in test:
-        v=clock_get(t,saved["pieces"])
-        if v is None: continue
-        fallback=predict(t,fit,times) is None
-        extra += fallback
-        bx.scatter(t,v-g,c=teal if fallback else blue,marker="D" if fallback else "o",
-                   s=35 if fallback else 21,zorder=3)
-    assert extra == saved["test"]["curve_only"]["count"] == 6
-    bx.axhline(0,color=grey,lw=.8)
-    bx.set_ylim(-6.5,6.5)
-    bx.set_yticks([-6,0,6])
-    bx.set_ylabel("Predicted − recorded\ntranscript GET (s)",labelpad=9)
-    bx.xaxis.set_major_locator(plt.MultipleLocator(3600))
-    bx.xaxis.set_major_formatter(FuncFormatter(lambda x,_: f"{int(x/3600)}:00"))
-    bx.set_xlabel("Elapsed time within the recording (hours:minutes)",labelpad=7)
-    bx.legend(handles=[Line2D([],[],marker="o",color=blue,linestyle="None",label="Held out; curve predicts"),
-                       Line2D([],[],marker="D",color=teal,linestyle="None",label="Curve fills a local-lookup miss")],
-              loc="lower right",fontsize=9,framealpha=.95)
-    fig.text(.055,.044,"58 held-out anchors  •  Nearby-anchor lookup: 51  •  Lookup + curve fallback: 57  •  All 6 added within 1.26 s",
-             fontsize=11,weight="bold",color=dark)
-    fig.text(.055,.019,"Errors are against historical transcript times, not against independent timecode or hand-aligned audio.",
-             fontsize=10,color=grey)
+        a.tick_params(colors=muted)
+        a.xaxis.set_major_locator(MultipleLocator(30))
+    ax.tick_params(labelbottom=False)
+    ax.yaxis.set_major_locator(MultipleLocator(1))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda h,_: f"{h:.0f}:00"))
+    ax.set_ylabel("Mission time (GET, h:mm)", color=ink)
+    ax.set_title("Transcript matches and the validated clock", loc="left", color=ink, weight="bold", pad=9)
+    for piece in clock["pieces"]:
+        if not piece["usable"]:
+            continue
+        knots = piece["knots"]
+        ax.plot([t/60 for t,_ in knots],[(t+d)/3600 for t,d in knots], color=teal,lw=3.6,zorder=2)
+        bx.axvspan(knots[0][0]/60,knots[-1][0]/60,color=teal,alpha=.07,lw=0)
+    for group,marker,color in [(fit,"o","#8999a4"), (validation,"x","#996025"), (test,"o",blue)]:
+        ax.scatter([t/60 for t,g,l in group],[g/3600 for t,g,l in group], s=17, marker=marker,
+                   c=color,linewidths=.85,zorder=3)
+    ax.scatter(tape/60,get/3600,s=165,facecolors="none",edgecolors=ink,lw=1.8,zorder=4)
+    ax.annotate("Held-out example", (tape/60,get/3600),xytext=(7,33),textcoords="offset points",
+                arrowprops={"arrowstyle":"-", "color":ink}, color=ink,fontsize=11)
+    handles=[Line2D([],[],ls="none",marker=m,color=c,label=f"{name} ({len(group)})",ms=5)
+             for group,m,c,name in [(fit,"o","#8999a4","Fit"),(validation,"x","#996025","Validation"),(test,"o",blue,"Held out")]]
+    handles.append(Line2D([],[],color=teal,lw=3,label="Validated curve"))
+    ax.legend(handles=handles, loc="upper left", fontsize=10, ncol=2, framealpha=.95)
+    fig.text(.118,.391,"Each dot pairs a tape time with a transcript time. The curve interpolates local median offsets", color=muted, fontsize=11)
+    fig.text(.118,.362,"between those clocks and stops where the matches no longer support it.", color=muted, fontsize=11)
+    bx.set_title("Clock error at held-out matches inside the validated span",loc="left",color=ink,weight="bold",pad=8)
+    bx.axhline(0,color=muted,lw=.8)
+    for t,g,_ in test:
+        v = clock_get(t,clock["pieces"])
+        if v is not None:
+            bx.scatter(t/60,v-g,s=32,color=blue,zorder=3)
+    bx.scatter(tape/60,estimate-get,s=145,facecolors="none",edgecolors=ink,lw=1.6,zorder=4)
+    bx.set_ylabel("Error (seconds)",color=ink)
+    bx.set_xlabel("Elapsed time in this recording (minutes)",color=ink)
+    bx.set_ylim(-8.5,4.5)
+    bx.set_yticks([-8,-4,0,4])
+    scores=clock["test"]
+    fig.text(.055,.064,f'Nearby anchors cover {scores["legacy"]["count"]} of {len(test)} held-out matches. Adding the curve covers {scores["combined"]["count"]} of {len(test)}.',color=ink,weight="bold")
+    fig.text(.055,.027,"Error is predicted GET minus the historical transcript timestamp.",color=muted,fontsize=11)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     fig.savefig(args.output.with_suffix(".png"),dpi=180)
     fig.savefig(args.output.with_suffix(".svg"),metadata={"Date":None})
-    print(f"{len(points)} unique anchors; {offscale} off-axis; {len(fit)} fit / {len(val)} validation / {len(test)} held out; example error={example-gex:.3f}s")
+    svg = args.output.with_suffix(".svg")
+    svg.write_bytes(b"\n".join(line.rstrip() for line in svg.read_bytes().splitlines()) + b"\n")
+    plt.close(fig)
+    print(f"{len(points)} matches: {len(fit)} fit, {len(validation)} validation, {len(test)} held out")
+    print(f"Line {line}: tape {timestamp(tape,2)}, GET {timestamp(get)}, curve {timestamp(estimate,2)}, error {estimate-get:+.4f} s")
+    print(json.dumps(scores,indent=2))
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()
