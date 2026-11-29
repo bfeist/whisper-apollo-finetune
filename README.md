@@ -56,7 +56,7 @@ Clipping uses the first and last aligned word frames with up to 200 ms of paddin
 
 ### 2.3 The implemented GLM 5.3 Flash baseline
 
-This step uses GLM 5.3 Flash as a text-only adjudicator, not an acoustic recognizer or a human answer key. **HGX** is the project’s shorthand for the serving instance, not the model name. The [candidate rules](build_dataset.py), [GLM adjudication prompt and response schema](hgx_edits.py), and [mission-level application and replay audit](sg_hgx.py) constrain what it may change.
+This step uses [GLM 5.3 Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) as a text-only adjudicator, not an acoustic recognizer or a human answer key. **HGX** is the project’s shorthand for the serving instance, not the model name. The [candidate rules](build_dataset.py), [GLM adjudication prompt and response schema](hgx_edits.py), and [mission-level application and replay audit](sg_hgx.py) constrain what it may change.
 
 ![Decision diagram for exact matching, single-substitution eligibility, and GLM replace, keep, or abstain outcomes.](docs/figures/figure02_hgx_decisions.png)
 
