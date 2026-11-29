@@ -1,4 +1,6 @@
-# Beyond one-word HGX corrections
+# Beyond one-word corrections with GLM 5.3 Flash
+
+HGX is the project’s shorthand for the GLM 5.3 Flash serving instance.
 
 ## What the baseline actually limits
 
