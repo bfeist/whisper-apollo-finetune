@@ -1,185 +1,83 @@
-# Whisper Apollo Fine-tuning: Building Traceable Labels from Mission Audio
-
-**Research report · final one-word baseline · 29 November 2026**
+# Can fine-tuning distil-large-v3.5 improve recognition of Apollo mission speech?
 
 ## Abstract
 
-This study pairs Apollo mission audio with historical transcript readings for speech-recognition research. Whisper supplies complete segments, and a CTC aligner refines word timings. For an eligible one-word disagreement, GLM 5.3 Flash can keep the original word, accept a specified substitution, or abstain. Each decision preserves the acoustic interval. The completed Apollo 7–17 training export contains **29,470 clips totaling 25.134 label-hours**. Replay verification covered all 793 catalog recordings (1,944.70 source hours), and the exporter also considered 17 Apollo 15 NARA recordings. A separate, fixed Apollo 15 build contains 3,866 clips across training, validation, and test. The reported results measure label construction. Corpus-wide acoustic correctness and the effect of fine-tuning on recognition accuracy remain unmeasured.
+Can Apollo recordings and their historical transcripts supply enough reliable examples to improve **distil-large-v3.5** on mission speech? We address the corpus construction part of that question and specify the experiment needed to answer the recognition part. Whisper transcribes each recording. A word aligner locates the recognized words in the audio, and mission time links the segment to a historical transcript. When the two readings differ at one eligible word, a text-only model can select the historical word, retain the Whisper word, or abstain. Across Apollo 7–17, the resulting training corpus contains **29,470 machine-labeled clips spanning 25.134 hours**. A separate study of 6,357 segments with two or three disagreements contributed no training labels. Fine-tuning and recognition accuracy remain unmeasured. The planned comparison pairs the adapted distil-large-v3.5 with the stock model on the same independently transcribed audio.
 
-## 1. Scope and evidence
+## 1. Motivation
 
-The target is English mission speech, initially space-to-ground dialogue, with eventual evaluation on foreground Mission Control conversation. Vocabulary transfer to controller loops is a hypothesis: recognition of a rebroadcast spacecraft call does not establish recognition of the controller speaking over it.
+Apollo recordings preserve calls between astronauts and Mission Control as well as conversations on controller loops. Callsigns, instrument names, and short numerical readbacks matter because a single mistaken word can change the meaning of a transmission. The archive also repeats exchanges across tapes and channels. An experiment that places two copies of a call in training and test could reward memorization. The first target is space-to-ground dialogue. Transfer to controllers speaking in the foreground of a loop is a separate question. [Apollo 15 restoration project](https://github.com/bfeist/Apollo_15) · [Kaushik et al., Interspeech 2017](https://www.isca-archive.org/interspeech_2017/kaushik17_interspeech.pdf)
 
-The report follows the methods-and-evidence structure of the companion [Apollo 15 restoration study](https://github.com/bfeist/Apollo_15). Audio restoration, transcript matching, label acceptance, and model adaptation are separate stages. This repository contains the label-construction and review code; parts of the recognition runtime are supplied by the companion Apollo 15 project.
+The recordings come from Apollo audio collections at the Internet Archive and the U.S. National Archives. Technical air-to-ground transcripts, mission utterance tables, and timed speech in NASA’s flight and surface journals offer a second reading of a call, often with a speaker and Ground Elapsed Time (GET). A printed edition may omit a turn, a journal may include editorial commentary, and two editions may disagree. We use spoken passages to propose specific corrections. Agreement between texts alone cannot determine what was audible. [NASA Apollo Lunar Surface Journal and Apollo Flight Journal](https://www.nasa.gov/history/alsj-and-afj/)
 
-Three duration measures must remain separate:
+## 2. Methods
 
-- **Raw recording-hours** count elapsed file duration, including silence, commentary, simultaneous tracks, overlaps, and repeated transmissions.
-- **Usable speech-hours** require an explicit definition of intelligible target speech, speech coverage, and duplicate handling. A corpus-wide audited total has not been established.
-- **Accepted label-hours** sum exported clip intervals after the implemented selection and holdouts. They include short context padding and are not a measurement of unique, fully verified speech.
+### Linking a recorded call to its historical wording
 
-**Table 1. Final one-word run and training export, 29 November 2026.** Source hours measure elapsed recording time. Label-hours measure the exported clip intervals after selection and holdouts.
+The recognizer uses English distil-large-v3.5 with beam size 1, batch size 16, and FP16 inference. A wav2vec CTC aligner assigns times to its words. Where the reel clock and mission clock differ, recognizable phrases at known mission times provide local anchors. The matcher searches near the inferred GET for a historical line that shares words with the **complete Whisper segment**. A unique contiguous excerpt of a longer line can qualify. Competing matches, uncertain clock estimates, and flagged word timings can each disqualify a segment. [Source processing](run_sg.py) · [Tape clock](tape_clock.py) · [Reference matching](build_dataset.py)
 
-| Observation | Count or duration | Scope |
+![Mission audio supplies Whisper words and wav2vec timings. Mission time and shared words identify a historical transcript line. Exact agreement bypasses GLM. An eligible disagreement offers GLM one historical word to choose or decline.](docs/figures/figure01_pipeline.png)
+
+**Figure 1. How a historical transcript supplies a correction.** In the invented excerpt, Whisper reads “check” and the transcript reads “test.” Code proposes that specific substitution. GLM 5.3 Flash reads the segment, historical reading, proposed change, speaker, and neighboring Whisper text. It receives no audio. If the texts already agree, the segment goes directly to clip and split checks. [Vector figure](docs/figures/figure01_pipeline.svg)
+
+### Resolving disagreements without changing the recording
+
+For a proposed correction to enter the training corpus, the two readings must agree apart from a single substitution in a segment of at least five comparable words. The mission matcher requires one aligned, unflagged word at the disputed position. Rules screen numerical and sensitive wording changes, and the model is instructed to abstain on uncertain callsigns, negations, and readbacks. Its permitted answers are **replace**, **keep**, and **abstain**. The program applies a replacement at the specified position and checks that the original word times survive. An abstention withholds the segment. For a newly selected keep, the exporter looks for a transcript edition that supports the entire retained wording. [Decision rules and model prompt](hgx_edits.py) · [Application and replay checks](sg_hgx.py) · [GLM 5.3 Flash model card](https://huggingface.co/zai-org/GLM-5.3-Flash)
+
+![Two branches compare one proposed substitution for training with two or three for the review pilot. Both allow only replace, keep, or abstain at each proposed word. Only the single-word branch can contribute training labels.](docs/figures/figure02_hgx_decisions.png)
+
+**Figure 2. What changes when a line contains several disagreements.** The separate pilot requires a unique time-matched historical line, at least five unchanged words, and two or three eligible substitutions covering at most 30% of the words. GLM sees the original segment, its neighbors, the historical line, and the fixed proposals. Each decision applies to one aligned word. Neither procedure permits insertions, deletions, sentence rewrites, or changes to the audio interval. [Vector figure](docs/figures/figure02_hgx_decisions.svg)
+
+### Defining the clip and protecting the splits
+
+A clip is identified by its source checksum, channel or mix, native sample rate, and half-open frame interval. The builder cuts from the first to the last aligned word with up to 200 ms of padding on either side, respects adjacent segments, and accepts clips from 0.35 to 30 seconds. The loader resamples the interval to 16 kHz mono. The training label contains the selected wording. [Clip builder](build_dataset.py) · [Audio loader](training_data.py)
+
+Apollo 15 reserves GET hours 104–120 for validation and 144–160 for test, with three-minute guards. The combined training export excludes the shared mission-time blocks, reserved review examples and their neighborhoods, duplicate mission events, and overlapping source frames. It also reserves the Apollo 13 flight-director interval GET 055:46:46–062:06:54 with a three-minute guard. These rules catch known copies of an exchange. Alternate restorations and rebroadcasts still require an audit before evaluation. [Training export and exclusions](build_flight_training.py)
+
+## 3. Corpus results
+
+**Table 1. Recording coverage and training yield.** Recording-hours include silence, overlap, and repeated transmissions. Label-hours sum selected clip intervals, including padding. The archive-wide duration of distinct, intelligible target speech has not been independently measured.
+
+| Quantity | Observation | Scope |
 |---|---:|---|
-| Catalog inventory | 793 recordings · 1,948.00 raw hours | Duration from catalog frame counts and sample rates |
-| Verified source duration | 793 recordings · 1,944.70 hours | Published source frames at native rates. Decoded lengths for 34 MP3s account for the difference from inventory duration. |
-| One-word replay audit | 12,062 chunks · 441,619 segments | All 793 catalog recordings across Apollo 7–17. The verifier recorded 14 failed CTC alignment contexts. |
-| Recordings considered by the final exporter | 810 of 810 | The 793 catalog recordings plus 17 Apollo 15 NARA recordings. A processed recording can contribute zero training clips. |
-| Combined training manifest | **29,470 clips · 25.13392 label-hours** | Training split only, including eligible legacy Apollo 15 rows |
+| Catalog inventory | 793 recordings · 1,948.00 raw hours | Durations from catalog frame counts and rates |
+| Verified source audio | 793 recordings · 1,944.70 hours | Decoded frame counts for 34 MP3s explain the difference |
+| Recognized segments examined | 441,619 | 12,062 chunks from the 793 catalog recordings |
+| Recordings considered for export | 810 | Catalog plus 17 Apollo 15 recordings from the U.S. National Archives |
+| Training corpus | **29,470 clips · 25.134 label-hours** | Eligible clips after reservations, deduplication, and split checks |
 
-Replay assigned 48,687 catalog segments to reference matches, 8,033 to one-word replacements and 6,275 to keeps. Another 181,682 were unmatched, 157,522 lacked a confirmed clock, 33,213 had timing flags, and 2,681 received an abstention. The remaining 3,526 had sensitive wording, an ambiguous word slot, or unresolved wording. These are segment outcomes before the export filters. A corpus-wide total of intelligible, unique target speech would require independent listening and duplicate assessment.
+![Training label-hours by Apollo mission, with clip counts alongside each bar. Apollo 17 contributes the most, at 6,474 clips and 5.380 hours. No Apollo 7 clips passed selection.](docs/figures/figure03_accepted_hours.png)
 
-The aggregate records are `runs/sg/hgx-drift/verification.json` for replay, `dataset/flight/report.json` for the combined export, and `dataset/report.json` for the fixed Apollo 15 build. The public checkout includes the methods and aggregate results.
+**Figure 3. Final training yield by mission.** The bars measure selected audio duration. Apollo 17 supplied 5.380 hours and Apollo 15 supplied 3.884. A mission with zero accepted clips can still contain speech. [Vector figure](docs/figures/figure03_accepted_hours.svg)
 
-## 2. Methods and provenance
+Of the exported labels, **25,288** came from matching wording, **4,100** used one historical-word replacement, and **82** retained the Whisper reading. Of the 82 keeps, 23 Apollo 15 labels have no matching historical edition recorded. The combined exporter withheld 5,615 additional keep candidates that lacked edition support. Two common reasons for exclusion earlier in matching were failure to find a corresponding line (181,682 segments) and an unconfirmed mission clock (157,522). These counts describe selection. Estimating how often an accepted label is acoustically correct requires listening.
 
-### 2.1 Source identity and coordinates
+The multiword pilot examined a fixed subset of **4,640 two-word** and **1,717 three-word** candidates, spanning 7.486 hours in total. Across their 14,431 disputed positions, GLM chose the historical word 7,811 times, kept the Whisper word 4,370 times, and abstained 2,250 times. **Zero pilot labels entered the training corpus.** The candidate hours measure what the pilot examined and cannot be added to the training yield.
 
-Reference material includes technical mission transcripts, mission master utterance tables, timed [Apollo Flight Journal](https://apollojournals.org/afj/) and [Lunar Surface Journal](https://apollojournals.org/alsj/) speech, and explicit human wording decisions where available. Commentary and stage directions are not spoken labels. Journal and printed readings can disagree; optical character recognition can also introduce errors. An exact match establishes agreement between selected texts, not independent truth against sound.
+### How well does the tape clock recover mission time?
 
-A source is identified by its recording checksum, format, native sample rate, channel or mix, and restoration version. Store clip cuts as half-open native-frame intervals, `[start_frame, end_frame)`. Ground Elapsed Time (GET) locates the exchange in mission time; it does not replace the recording's sample clock. Retimed audio needs its own identity and time map. MP3 bounds use the decoded frame count recorded during transcription.
+![Apollo 13 reel 426-AAA, track 3. Phrase matches anchor tape time to mission time. Supported clock spans and held-out residuals show where the curve can predict GET.](docs/figures/figure04_timing_curve.png)
 
-The [source runner](run_sg.py), [Apollo 15 builder](build_dataset.py), and [tape-clock estimator](tape_clock.py) preserve or check these relationships. The clock estimator accepts locally validated spans and stops at their supported boundaries. A clock fitted to transcript matches cannot independently prove that the transcript is correct.
+**Figure 4. A held-out phrase on an Apollo 13 reel.** A six-word sequence at tape time 01:20:07.83 matches a transcript stamp of GET 125:53:29. The clock predicted it 0.19 seconds early. The plot shows the change in offset relative to the main tape-to-mission offset. Interpolation uses locally validated spans and stops at their endpoints. [Vector figure](docs/figures/figure04_timing_curve.svg)
 
-### 2.2 Recognition, matching, and clipping
+On this track, nearby anchors yielded predictions for 51 of 58 held-out matches. Using the curve when no nearby anchor was available raised coverage to 57. All six additional predictions fell within 1.26 seconds of the transcript stamp. Across the catalog, 239 reels had a validated curve span. Of 5,931 held-out matches, nearby anchors alone covered 4,359 and the combined method covered 4,509. Of the 150 additional predictions, 146 were within ten seconds. This test measures agreement with historical timestamps on recognizable phrases. It leaves clock accuracy in long stretches without anchors unresolved.
 
-![Pipeline from source audio and reference readings through recognition, matching, bounded label decisions, and held-out exports. Training and evaluation are proposed.](docs/figures/figure01_pipeline.png)
+## 4. Planned recognition experiment and limitations
 
-**Figure 1. Corpus-construction pipeline.** Solid paths describe implemented processing; the dashed stage is the proposed model experiment. The source recordings and reference snapshots remain separate from the public code. GLM 5.3 Flash is invoked only for eligible disagreements. Exact matches and exclusions are resolved by code. [Editable SVG](docs/figures/figure01_pipeline.svg).
+Fine-tune **distil-whisper/distil-large-v3.5** on the training manifest. The primary comparison is the stock distil-large-v3.5 checkpoint. Stock Whisper large-v3 is an optional **evaluation-only** comparison. Freeze the evaluation recordings, references, text normalization, and decoding settings before testing. Choose the adapted checkpoint on validation audio. To isolate the value of the historical corrections, a second distil-large-v3.5 training condition could use the original Whisper words on exactly the same intervals. [Distil-large-v3.5 model card](https://huggingface.co/distil-whisper/distil-large-v3.5) · [Whisper large-v3 model card](https://huggingface.co/openai/whisper-large-v3)
 
-The existing timing pipeline uses English distil-large-v3.5 recognition, speech detection, and a CTC word aligner. The documented run uses batch 16, beam 1, CUDA FP16, and a speech-detection threshold of 0.12. These are processing settings, not an accuracy benchmark. The aligner supplies times for recognized words; it cannot establish that all audible words were recognized.
+The fixed Apollo 15 split supplies 272 validation clips (0.187 hours) and 606 test clips (0.419 hours) for independent reference preparation. Its training portion overlaps the combined training corpus. Assisted review shows the proposed text immediately so a reviewer can listen, correct the wording, or flag bad audio quickly. This supports corpus quality control. Model scoring needs references prepared independently from the recordings, including for the 5 validation and 14 test labels that retained Whisper wording without a matching edition.
 
-The builder retrieves a unique complete segment near an existing timing anchor or a supported tape-clock estimate. An anchor may describe only the beginning of a longer utterance, so its short interval is not used as the complete training clip. A sufficiently long complete segment may match a unique contiguous excerpt of a longer reference. Unresolved joins, competing matches, ambiguous markup, and flagged timing stay outside acceptance.
+Report paired word error rates and uncertainty by recording or mission-time block. Count number and callsign errors separately. Because transcript matching favors speech the stock recognizer already handles, also evaluate continuous held-out audio for missed turns and words emitted in silence. On Mission Control loops, distinguish a controller speaking in the foreground from a rebroadcast spacecraft call. The corpus yield and clock measurements above establish neither a recognition gain nor transfer to controller speech.
 
-For the Apollo 15 clock-and-text route, the search is within 20 seconds of mapped GET and requires at least six recognized tokens and one matching event. The broader mission matcher searches a nearby time window and rejects equally good competing readings. These routes share bounded correction logic but have different matching details; their yields should not be treated as the same experiment.
+## 5. Reproducibility
 
-Clipping uses the first and last aligned word frames with up to 200 ms of padding per side. Narrow gaps are divided at their midpoint. The code rejects invalid bounds, nonmonotonic word starts, flagged alignment, overlap with neighboring segments, and clips outside 0.35–30 seconds. The [audio loader](training_data.py) reads only the requested interval, averages channels, and resamples to 16 kHz mono. Text labels contain no timestamp-token targets.
-
-### 2.3 The implemented GLM 5.3 Flash baseline
-
-This step uses [GLM 5.3 Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) as a text-only adjudicator, not an acoustic recognizer or a human answer key. **HGX** is the project’s shorthand for the serving instance, not the model name. The [candidate rules](build_dataset.py), [GLM adjudication prompt and response schema](hgx_edits.py), and [mission-level application and replay audit](sg_hgx.py) constrain what it may change.
-
-![Decision diagram for exact matching, single-substitution eligibility, and GLM replace, keep, or abstain outcomes.](docs/figures/figure02_hgx_decisions.png)
-
-**Figure 2. One-word baseline label decisions.** A replacement is a code-generated, source-supported one-for-one word proposal in a segment of at least five comparable tokens. Detected numerical and sensitive-token changes are excluded before adjudication; the prompt also instructs abstention on readback, negation, and call-sign risk. Newly added mission clips with a keep enter the crewed-flight export only with a matching reference for the complete segment. Legacy Apollo 15 imports have exceptions described below. An abstention or unresolved case supplies no training label. [Editable SVG](docs/figures/figure02_hgx_decisions.svg).
-
-The model receives the current wording, proposed substitution, reference readings, speaker, and neighboring recognition as context. Its response selects an existing candidate ID and `replace`, `keep`, or `abstain`; it cannot return an arbitrary sentence or a new timestamp. Code applies a replacement at the permitted word position. In the mission-level path, that token must correspond to one unflagged aligned word. The original frame endpoints remain unchanged.
-
-Decision receipts bind inputs, model identity, and protocol or run signature. The replay audit compares the output with the original recognition and checks the permitted edit and original frames. This establishes edit integrity. It does not establish acoustic correctness. The original Apollo 15 builder can also retain an HGX keep without a matching edition, marking its reference as `asr`. The combined exporter imports eligible legacy training rows before enforcing its stricter reference-support gate on newly added mission clips. Those exceptions remain machine-accepted, not reference-verified. Likewise, the sensitive-token filter is a bounded rule set, not a guarantee that every high-consequence change is detected.
-
-### 2.4 Splits and leakage controls
-
-Apollo 15 validation occupies GET hours 104–120 and test occupies 144–160, with a three-minute exclusion on either side of each boundary. Other eligible intervals are training candidates. The original builder keeps at most one clip per reference event, preferring eligible Internet Archive examples before adding NARA examples for uncovered events.
-
-The [crewed-flight exporter](build_flight_training.py) additionally reserves saved listening reviews and the pending per-mission sample, excludes their source-frame overlaps, and keeps a 45-second neighborhood around reserved times out of training. It reserves the Apollo 13 flight-director interval GET 055:46:46–062:06:54, with a three-minute guard, across its feeds. It also applies the shared GET block rule to other missions; those excluded blocks do not by themselves create new validation manifests.
-
-Event IDs, recording hashes, and interval checks prevent specific duplicates. They cannot guarantee that every rebroadcast, alternate restoration, overlapping reel, or different-channel copy of the same exchange has been found. A frozen evaluation set must be audited across those copies before a model-quality claim. [Kaushik et al. (2017), §§2.1 and 2.3](https://www.isca-archive.org/interspeech_2017/kaushik17_interspeech.pdf), document recorder handoffs and transmission overlap across Apollo tracks.
-
-## 3. Observed corpus results
-
-**Table 2. Fixed Apollo 15 build, including Internet Archive and NARA.** Hours are exported clip duration, rounded here to five decimal places. These splits are separate from the later combined training export and must not be added to it.
-
-| Split | Accepted clips | Accepted label-hours |
-|---|---:|---:|
-| Training | 2,988 | 2.34851 |
-| Validation | 272 | 0.18718 |
-| Test | 606 | 0.41874 |
-| **All splits** | **3,866** | **2.95443** |
-
-Across these three splits, the build reports 3,228 Internet Archive and 638 NARA clips. Label methods comprise 3,472 reference matches, 274 HGX replacements, and 120 HGX keeps. Of those keeps, 78 name an archival reference and 42 are marked `reference="asr"`, without an exact supporting edition in the manifest. These counts describe selection methods, not error rates. They include multiple collections and should not be confused with the 336-candidate Internet Archive adjudication queue alone.
-
-![Horizontal bars of accepted training clip hours for Apollo missions 7 through 17; Apollo 17 has the largest contribution and Apollo 7 has zero exported clips at this snapshot.](docs/figures/figure03_accepted_hours.png)
-
-**Figure 3. Historical training export at 08:27 UTC on 29 November 2026.** The bars show 20.657 accepted label-hours from 24,226 clips at that checkpoint. Table 3 gives the corresponding values and the completed 12:04 UTC export. [Editable SVG](docs/figures/figure03_accepted_hours.svg).
-
-**Table 3. Training clips and accepted label-hours by mission.** Both exports apply the listening reservations and split rules. Mission durations are rounded independently. Apollo 7 completed processing with zero clips passing the final selection.
-
-| Mission | Earlier clips | Earlier label-hours | Final clips | Final label-hours |
-|---|---:|---:|---:|---:|
-| Apollo 7 | 0 | 0.000 | 0 | 0.000 |
-| Apollo 8 | 1,131 | 0.999 | 1,443 | 1.248 |
-| Apollo 9 | 1,958 | 1.517 | 1,958 | 1.517 |
-| Apollo 10 | 221 | 0.171 | 2,581 | 2.159 |
-| Apollo 11 | 1,532 | 1.442 | 1,547 | 1.453 |
-| Apollo 12 | 2,244 | 1.784 | 2,256 | 1.793 |
-| Apollo 13 | 2,603 | 2.675 | 2,611 | 2.674 |
-| Apollo 14 | 1,252 | 1.200 | 2,146 | 2.028 |
-| Apollo 15 | 4,500 | 3.700 | 4,701 | 3.884 |
-| Apollo 16 | 2,480 | 1.934 | 3,753 | 2.998 |
-| Apollo 17 | 6,305 | 5.234 | 6,474 | 5.380 |
-| **Total** | **24,226** | **20.657** | **29,470** | **25.134** |
-
-The final 29,470 rows comprise **25,288 reference matches, 4,100 one-word replacements, and 82 keeps**. Of the keeps, 23 are imported legacy rows marked `reference="asr"`. The exporter counted 5,615 additional keep candidates without a matching edition and excluded them. It also excluded reserved events and intervals, duplicate mission events, overlapping source frames, and clips outside the flight and training windows. Table 2's validation and test clips remain separate. The 25.134 hours in Table 3 include eligible Apollo 15 training material already represented in Table 2.
-
-### 3.1 A tape-clock match, from phrase to prediction
-
-![Apollo 13 reel 426-AAA track 3: a matching phrase anchors file time to mission time; accepted clock spans and held-out residuals show where interpolation can be used.](docs/figures/figure04_timing_curve.png)
-
-**Figure 4. Apollo 13 reel 426-AAA, track 3.** A distinctive six-word sequence links local Whisper segment time **01:20:07.83** to **GET 125:53:29** in the historical master transcript. Plotting GET minus tape time, relative to the main offset, makes the small variations visible. The display does not imply that every variation is physical tape-speed drift. Separate spans are built from nearby consistent fit anchors; their median offsets in 120-second bins become knots, with linear interpolation between them. A span needs at least three validation anchors and no validation error over 10 seconds. There is no curve extrapolation beyond accepted knots. [Editable SVG](docs/figures/figure04_timing_curve.svg) · [Figure generator](docs/draw_timing_curve.py).
-
-The plotted example was not used to fit or validate the curve. Its predicted GET is about 0.19 seconds earlier than the transcript stamp. Across 58 held-out phrase matches on this track, the nearby-anchor lookup predicted 51; using the curve only when that lookup could not predict brought coverage to 57. All six added predictions were within 1.26 seconds of their transcript stamps. The curve itself predicted 33 anchors; errors on those 33 are plotted. Blank or rejected spans have no curve prediction, but may still have a nearby-anchor lookup.
-
-In a separate early timing study, the same lookup-plus-fallback design increased coverage from **1,729 to 1,803 of 2,196 held-out tape/line observations**. All 74 added predictions were within 10 seconds of the transcript time. These tests measure agreement with the held-out historical transcript stamps on recognizable calls, not independent timecode accuracy, HGX wording, or coverage of long anchorless stretches.
-
-## 4. Evaluation and limits
-
-### 4.1 What remains unmeasured
-
-No training run, paired model WER comparison, or full-reel deployment benchmark is established by the evidence reported here. There is no measured corpus-wide accepted-label precision or independently audited usable-speech total. Matching and HGX decisions share textual evidence with the labels; scoring a recognizer against those labels alone measures agreement with that evidence.
-
-Conservative matching favors speech the baseline already recognizes and transcripts already cover. Difficult speech, omitted turns, silence hallucinations, weak foreground voices, and long unanchored spans are underrepresented. A CTC alignment can be internally valid while the wording or clip boundary is wrong. Good performance on accepted space-to-ground clips therefore cannot establish full-archive coverage or controller-loop transfer.
-
-### 4.2 Proposed model experiment
-
-The existing [listening review implementation](review_transcripts.py) is assisted review: it immediately shows the proposed wording. An independent answer key requires reviewers to record and save a blind transcription from audio before revealing either machine reading, then assess clip edges and retain unusable clips in the accounting. The 5 validation and 14 test clips marked as ASR-only legacy keeps are not independently verified by their manifest labels. Report whole-clip correctness, accepted-edit precision, errors fixed and introduced, and confidence intervals with their denominators. Hand-picked diagnostic cases and random accepted-set samples answer different questions.
-
-The proposed first adaptation target is `distil-whisper/distil-large-v3.5`, corresponding to the model family used by the timing pipeline. Compare its adapted weights with the stock parent and stock `openai/whisper-large-v3` on the same frozen, independently checked audio. Select checkpoints and prompt rules on development material, then score the test set once.
-
-Report word error rate as `(substitutions + deletions + insertions) / reference words`, with one fixed normalization policy and paired uncertainty by recording or mission-time block. Also report corrected-term recovery, number and call-sign errors, and foreground controller speech separately from relayed speech. An ablation using original ASR text for the same corrected training intervals can test the contribution of HGX labels.
-
-Pre-cut clips test recognition conditional on a selected interval. Continuous held-out audio is needed to measure missed speech and hallucinations during silence. Measure source-audio seconds per wall second, peak memory, and the complete recognition-plus-alignment runtime before claiming a speed benefit. There is no implemented fine-tuning trainer or validated adapter recipe in this repository.
-
-## 5. Separate multiword pilot
-
-A text-only pilot used a frozen subset to evaluate specified substitutions at two or three aligned word positions in the same segment. Its separately saved manifest contains **6,357 candidate segments** spanning **7.486 candidate hours**. Of these, 4,640 had two proposed substitutions and 1,717 had three. The model chose to replace, keep, or abstain at each proposed position while preserving the original word count and frame interval. **Zero pilot labels entered the training export.** The candidate hours measure intervals sent for adjudication. Acoustic precision, effects on recognition, and recoverable hours across the full catalog remain unmeasured. The [preliminary screening note](docs/multiword-pilot.md) describes the earlier search that preceded this pilot.
-
-## 6. Reproducibility
-
-### 6.1 Public source and local prerequisites
-
-The public checkout contains Python source, `review_ui/`, this report, and original figures. The research inputs, source recordings, generated manifests, decision receipts, and run artifacts are not distributed here. A fresh clone is therefore sufficient to inspect the method but cannot reproduce the reported corpus without separately obtained source material and matching snapshots.
-
-The loader and builders use Python 3.10+, NumPy, SciPy, and SoundFile. The recorded initial data environment used NumPy 2.0.2, SciPy 1.15.3, and SoundFile 0.13.1; the minibatch integration used PyTorch 2.8.0 and Transformers 4.57.1. These are historical environment observations, not a complete dependency lock. Recognition additionally depends on the companion Apollo 15 runtime, its model weights, faster-whisper, the CTC aligner, FFmpeg, and compatible GPU software.
-
-For a reconstruction, preserve source checksums and frame layouts; reference editions, event IDs, and snapshot digests; recognition settings and receipts; clock-map versions; the GLM model/version, prompt, and decision signatures; review reservations; and exact split manifests. Configure source locations for the reproducing system. Existing combined manifests require audio-location remapping when moved. That changes the serialized manifest digest without necessarily changing which examples were selected. Compare reconstructed records by source checksum, frame interval, event ID, label, and split independently of machine paths. Use a compatible endpoint serving GLM 5.3 Flash. Set the endpoint, credentials, and its actual served model ID or alias using [.env.example](.env.example). Keep real values outside public artifacts. Rebuilding from saved decisions can avoid new inference, but changed or missing candidate decisions require an explicit new adjudication run.
-
-### 6.2 Offline rebuild and checks with matching local artifacts
-
-The following commands are for a separate reproduction workspace with the required snapshots, saved decisions, source audio, and dependencies already provisioned. They rebuild outputs or read recordings; they are not a download or training recipe.
+The public repository contains the corpus-building source and figures. Reconstruction requires the separately obtained audio, historical transcript editions, companion recognition runtime, saved timing and text decisions, and the same review reservations. Preserve recording hashes, native frame bounds, mission event IDs, and split assignments when remapping files. With those inputs in a reproduction workspace, rebuild the fixed Apollo 15 manifests and the combined training export, then decode and check all combined clips.
 
 ```powershell
-# Reconstruct the fixed Apollo 15 export from saved evidence.
 python -B build_dataset.py
-python -B training_data.py --check-clips
-
-# Reconstruct the final crewed-flight training export with the frozen inputs and reservations.
 python -B build_flight_training.py --target 100
-python -B training_data.py --check-clips --dataset dataset/flight
+python -B training_data.py --dataset dataset/flight --check-clips
 ```
 
-The [manifest verifier](training_data.py) checks the file digest, row counts, unique clip and mission-event IDs, split, nonempty labels, frame bounds, and nonoverlapping intervals per source. The final build applied these checks to every row and decoded **one clip per represented mission/container combination** (15 clips, 525,107 resampled samples). The explicit `--check-clips` command above decodes every exported interval for a fuller check. The [one-word replay verifier](sg_hgx.py) separately checks saved edits against the original recognition and frame timings. Independent listening is still needed to establish whether a label matches its audio.
-
-### 6.3 Snapshot fingerprints and figure data
-
-The fixed Apollo 15 report is dated 28 November 2026. On 29 November the final one-word replay verification was written at 12:03 UTC and the combined training manifest and report at 12:04 UTC. SHA-256 fingerprints below identify the exact local artifacts. A rebuild using different audio paths can change the serialized manifest hash.
-
-| Local evidence artifact | SHA-256 of the cited bytes |
-|---|---|
-| `dataset/report.json` | `2e0bc7194c1c7e03927d213691832a7d45bd6033db7f84c8f4c7d742fda609ec` |
-| `runs/sg/hgx-drift/verification.json` | `a11379a2355194e339e1e39204185f379b4af08c1ff0ff16a725fe8db80084f3` |
-| `dataset/flight/report.json` | `71d0f8f25c10386896de85afa7cc69064b9eade199a1365f46b4b407bdce85cb` |
-| Apollo 15 training manifest, digest declared by its report | `5a5536b96697ad2e4a23ce9d9a3e6cc6e8bdd164d7811202c74397af4a96d684` |
-| Final crewed-flight training manifest, independently hashed | `d56755a92456766a26b9d2d9f78f291db7a9b67765dcfb7acb17661b5cc80c07` |
-
-Figures 1–2 are original schematics of the linked implementation. Figure 3 plots the historical 08:27 UTC checkpoint. Table 3 gives both that checkpoint and the final export. Figure 4 reproduces the saved clock from hash-checked Whisper receipts and the matching historical reference snapshot. Each figure is supplied as a PNG and an editable SVG under `docs/figures/`. The SVG for Figure 3 retains the unrounded aggregate values in its metadata. Apart from the six-word historical example in Figure 4, no transcript text or audio is included.
+The reported training manifest has SHA-256 `d56755a92456766a26b9d2d9f78f291db7a9b67765dcfb7acb17661b5cc80c07`. Remapping audio paths can change that digest. The final build verified the manifest digest, row structure, unique IDs, splits, frame bounds, and source-frame overlaps. Its audio check decoded one clip per represented mission/container combination (15 clips). Full decoding is available through the command above. Neither structural verification nor sample decoding substitutes for an independent hearing of the words. [Manifest and decoding checks](training_data.py)
