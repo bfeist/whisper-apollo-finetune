@@ -1,0 +1,21 @@
+# Machine configuration, data, transcripts and model artifacts
+.env
+.env.*
+!.env.example
+.local/
+local_data/
+inputs/
+dataset/
+runs/
+.cache/
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.log
+*.wav
+*.mp3
+*.flac
+*.safetensors
+*.pt
+*.ckpt

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mission recordings · Apollo review</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/recordings.js" defer></script>
+</head>
+<body>
+  <header class="site-header"><div class="header-inner">
+    <div class="title-group"><h1>Mission recordings</h1><p id="coverage" class="muted" role="status">Loading recordings…</p></div>
+    <a class="button secondary" href="/">Answer key</a>
+  </div></header>
+  <main>
+    <section class="panel library" aria-label="Browse transcripts">
+      <div class="filters">
+        <label>Mission<select id="mission"></select></label>
+        <label>Recording<select id="source"></select></label>
+        <label>Decision<select id="status"><option value="">All decisions</option></select></label>
+        <label>Find words<input type="search" id="query"></label>
+      </div>
+      <p id="summary" role="status"></p>
+      <ol id="segments" class="transcript-list"></ol>
+      <div class="actions"><button id="previous" class="secondary" disabled>Previous 50</button>
+        <button id="next" class="secondary" disabled>Next 50</button></div>
+    </section>
+  </main>
+</body></html>
