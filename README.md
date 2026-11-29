@@ -1,8 +1,8 @@
-# Can fine-tuning distil-large-v3.5 improve recognition of Apollo mission speech?
+# Fine-tuning distil-large-v3.5 on Apollo mission audio
 
 ## Abstract
 
-Can Apollo recordings and their historical transcripts supply enough reliable examples to improve **distil-large-v3.5** on mission speech? We address the corpus construction part of that question and specify the experiment needed to answer the recognition part. Whisper transcribes each recording. A word aligner locates the recognized words in the audio, and mission time links the segment to a historical transcript. When the two readings differ at one eligible word, a text-only model can select the historical word, retain the Whisper word, or abstain. Across Apollo 7–17, the resulting training corpus contains **29,470 machine-labeled clips spanning 25.134 hours**. A separate study of 6,357 segments with two or three disagreements contributed no training labels. Fine-tuning and recognition accuracy remain unmeasured. The planned comparison pairs the adapted distil-large-v3.5 with the stock model on the same independently transcribed audio.
+This project pairs Apollo mission recordings with historical transcripts to build a training corpus for **distil-large-v3.5**. Whisper transcribes each recording. A word aligner locates the recognized words in the audio, and mission time links the segment to a historical transcript. When the two readings differ at one eligible word, a text-only model can select the historical word, retain the Whisper word, or abstain. Across Apollo 7–17, the resulting training corpus contains **29,470 machine-labeled clips spanning 25.134 hours**. A separate study of 6,357 segments with two or three disagreements contributed no training labels. Fine-tuning and evaluation are planned. The evaluation will compare the adapted distil-large-v3.5 with the stock model on the same independently transcribed audio.
 
 ## 1. Motivation
 
@@ -54,7 +54,7 @@ Of the exported labels, **25,288** came from matching wording, **4,100** used on
 
 The multiword pilot examined a fixed subset of **4,640 two-word** and **1,717 three-word** candidates, spanning 7.486 hours in total. Across their 14,431 disputed positions, GLM chose the historical word 7,811 times, kept the Whisper word 4,370 times, and abstained 2,250 times. **Zero pilot labels entered the training corpus.** The candidate hours measure what the pilot examined and cannot be added to the training yield.
 
-### How well does the tape clock recover mission time?
+### Tape-clock agreement with historical timestamps
 
 ![Apollo 13 reel 426-AAA, track 3. Phrase matches anchor tape time to mission time. Supported clock spans and held-out residuals show where the curve can predict GET.](docs/figures/figure04_timing_curve.png)
 
