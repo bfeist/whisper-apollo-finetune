@@ -2,9 +2,9 @@
 
 ## Abstract
 
-The goal is to transcribe the Apollo 30-track Mission Control audio archive as accurately as possible without routine manual transcription or correction. The archive has no comprehensive human-written transcript. This repository builds training examples for **distil-large-v3.5** by pairing a separate collection of Apollo space-to-ground recordings with the original typewritten transcripts of those calls.
+The goal is to transcribe the Apollo 30-track Mission Control audio archive as accurately as possible without routine manual transcription or correction. The archive has no comprehensive human-written transcript. This repository prepares candidate examples for fine-tuning **distil-large-v3.5** by pairing a separate collection of Apollo space-to-ground recordings with the original typewritten transcripts of those calls.
 
-Whisper transcribes each space-to-ground recording. A word aligner locates the recognized words in the audio, and mission time links the segment to a historical transcript. When the two readings differ at one eligible word, a text-only model can select the historical word, retain the Whisper word, or abstain. Across Apollo 7–17, the resulting training corpus contains **29,470 machine-labeled clips spanning 25.134 hours**. A separate study of 6,357 segments with two or three disagreements contributed no training labels. Fine-tuning and evaluation are planned. The evaluation will compare the adapted distil-large-v3.5 with the stock model on the same independently transcribed audio.
+Whisper transcribes the space-to-ground audio. Mission time and shared words link each segment to a historical line. Exact matches and segments with one, two, or three disputed words enter the same selection process. A text-only model can choose the historical word, retain the Whisper word, or abstain at each disputed position. After clip checks, holdouts, and deduplication, **31,575 candidate clips span 27.593 hours**. All are machine proposals pending human review. **Zero labels are approved for training.** Fine-tuning and evaluation against the stock model are planned.
 
 ## 1. Motivation
 
@@ -20,41 +20,50 @@ The recognizer uses English distil-large-v3.5 with beam size 1, batch size 16, a
 
 ![Mission audio supplies Whisper words and wav2vec timings. Mission time and shared words identify a historical transcript line. Exact agreement bypasses GLM. An eligible disagreement offers GLM one historical word to choose or decline.](docs/figures/figure01_pipeline.png)
 
-**Figure 1. How a historical transcript supplies a correction.** In the invented excerpt, Whisper reads “check” and the transcript reads “test.” Code proposes that specific substitution. GLM 5.3 Flash reads the segment, historical reading, proposed change, speaker, and neighboring Whisper text. It receives no audio. If the texts already agree, the segment goes directly to clip and split checks. [Vector figure](docs/figures/figure01_pipeline.svg)
+**Figure 1. How a historical transcript supplies a correction.** In the invented excerpt, Whisper reads “check” and the transcript reads “test.” Code proposes that specific substitution. GLM 5.3 Flash reads the segment, historical reading, proposed change, speaker, and neighboring Whisper text. It receives no audio. If the texts already agree, the segment goes directly to clip and split checks before human review. [Vector figure](docs/figures/figure01_pipeline.svg)
 
 ### Resolving disagreements without changing the recording
 
-For a proposed correction to enter the training corpus, the two readings must agree apart from a single substitution in a segment of at least five comparable words. The mission matcher requires one aligned, unflagged word at the disputed position. Rules screen numerical and sensitive wording changes, and the model is instructed to abstain on uncertain callsigns, negations, and readbacks. Its permitted answers are **replace**, **keep**, and **abstain**. The program applies a replacement at the specified position and checks that the original word times survive. An abstention withholds the segment. For a newly selected keep, the exporter looks for a transcript edition that supports the entire retained wording. [Decision rules and model prompt](hgx_edits.py) · [Application and replay checks](sg_hgx.py) · [GLM 5.3 Flash model card](https://huggingface.co/zai-org/GLM-5.3-Flash)
+For a single disputed word, the matcher requires at least five comparable words in the segment. For two or three, it requires a unique time-matched line, at least five unchanged words, and disagreements at no more than 30% of positions. Each proposed change must map to an aligned, unflagged word. Rules screen numerical and sensitive wording changes. The model is instructed to abstain on uncertain callsigns, negations, and readbacks. [Decision rules and model prompt](hgx_edits.py) · [One-word replay checks](sg_hgx.py) · [GLM 5.3 Flash model card](https://huggingface.co/zai-org/GLM-5.3-Flash)
 
-![Two branches compare one proposed substitution for training with two or three for the review pilot. Both allow only replace, keep, or abstain at each proposed word. Only the single-word branch can contribute training labels.](docs/figures/figure02_hgx_decisions.png)
+![One, two, or three disputed words receive fixed replace, keep, or abstain decisions. An abstention withholds the clip. Eligible wording goes into one human review queue.](docs/figures/figure02_hgx_decisions.png)
 
-**Figure 2. What changes when a line contains several disagreements.** The separate pilot requires a unique time-matched historical line, at least five unchanged words, and two or three eligible substitutions covering at most 30% of the words. GLM sees the original segment, its neighbors, the historical line, and the fixed proposals. Each decision applies to one aligned word. Neither procedure permits insertions, deletions, sentence rewrites, or changes to the audio interval. [Vector figure](docs/figures/figure02_hgx_decisions.svg)
+**Figure 2. Proposed and applied substitutions.** GLM sees the original segment, neighboring Whisper text, the historical reading, and specific word pairs. If it replaces one word and keeps two, the clip has three proposed substitutions and one applied substitution. Any abstention withholds the whole clip. Exact matches need no GLM decision. The model cannot insert words, delete words, or change word boundaries. [Vector figure](docs/figures/figure02_hgx_decisions.svg)
 
 ### Defining the clip and protecting the splits
 
-A clip is identified by its source checksum, channel or mix, native sample rate, and half-open frame interval. The builder cuts from the first to the last aligned word with up to 200 ms of padding on either side, respects adjacent segments, and accepts clips from 0.35 to 30 seconds. The loader resamples the interval to 16 kHz mono. The training label contains the selected wording. [Clip builder](build_dataset.py) · [Audio loader](training_data.py)
+A clip is identified by its source checksum, channel or mix, native sample rate, and half-open frame interval. The builder cuts from the first to the last aligned word with up to 200 ms of padding on either side, respects adjacent segments, and accepts clips from 0.35 to 30 seconds. The loader resamples the interval to 16 kHz mono. The candidate record retains the original Whisper text and the wording proposed for review. [Clip builder](build_dataset.py) · [Audio loader](training_data.py)
 
-Apollo 15 reserves GET hours 104–120 for validation and 144–160 for test, with three-minute guards. The combined training export excludes the shared mission-time blocks, reserved review examples and their neighborhoods, duplicate mission events, and overlapping source frames. It also reserves the Apollo 13 flight-director interval GET 055:46:46–062:06:54 with a three-minute guard. These rules catch known copies of an exchange. Alternate restorations and rebroadcasts still require an audit before evaluation. [Training export and exclusions](build_flight_training.py)
+Apollo 15 reserves GET hours 104–120 for validation and 144–160 for test, with three-minute guards. The review dataset excludes the shared mission-time blocks, reserved review examples and their neighborhoods, duplicate mission events, and overlapping source frames. It also reserves the Apollo 13 flight-director interval GET 055:46:46–062:06:54 with a three-minute guard. These rules catch known copies of an exchange. Alternate restorations and rebroadcasts still require an audit before evaluation. [Mission and review reservations](build_flight_training.py)
 
 ## 3. Corpus results
 
-**Table 1. Recording coverage and training yield.** Recording-hours include silence, overlap, and repeated transmissions. Label-hours sum selected clip intervals, including padding. The archive-wide duration of distinct, intelligible target speech has not been independently measured.
+**Table 1. Recording coverage and review candidates.** Recording-hours include silence, overlap, and repeated transmissions. Candidate hours sum the duration of the selected clip intervals, including padding. The duration of distinct, intelligible speech across the archive has not been independently measured.
 
 | Quantity | Observation | Scope |
 |---|---:|---|
 | Catalog inventory | 793 recordings · 1,948.00 raw hours | Durations from catalog frame counts and rates |
 | Verified source audio | 793 recordings · 1,944.70 hours | Decoded frame counts for 34 MP3s explain the difference |
 | Recognized segments examined | 441,619 | 12,062 chunks from the 793 catalog recordings |
-| Recordings considered for export | 810 | Catalog plus 17 Apollo 15 recordings from the U.S. National Archives |
-| Training corpus | **29,470 clips · 25.134 label-hours** | Eligible clips after reservations, deduplication, and split checks |
+| Recordings considered | 810 | Catalog plus 17 Apollo 15 recordings from the U.S. National Archives |
+| Unified review dataset | **31,575 clips · 27.593 candidate hours** | One clip per mission event after checks and reservations |
+| Training-approved labels | **0** | Human review and training approval are outstanding |
 
-![Training label-hours by Apollo mission, with clip counts alongside each bar. Apollo 17 contributes the most, at 6,474 clips and 5.380 hours. No Apollo 7 clips passed selection.](docs/figures/figure03_accepted_hours.png)
+![Candidate audio duration and clip counts by Apollo mission. Apollo 17 contributes 7,060 clips and 6.050 hours. No Apollo 7 clips passed selection.](docs/figures/figure03_accepted_hours.png)
 
-**Figure 3. Final training yield by mission.** The bars measure selected audio duration. Apollo 17 supplied 5.380 hours and Apollo 15 supplied 3.884. A mission with zero accepted clips can still contain speech. [Vector figure](docs/figures/figure03_accepted_hours.svg)
+**Figure 3. Space-to-ground clips available for review.** The bars show candidate audio duration for each mission. A mission with zero selected clips can still contain speech. [Vector figure](docs/figures/figure03_accepted_hours.svg)
 
-Of the exported labels, **25,288** came from matching wording, **4,100** used one historical-word replacement, and **82** retained the Whisper reading. Of the 82 keeps, 23 Apollo 15 labels have no matching historical edition recorded. The combined exporter withheld 5,615 additional keep candidates that lacked edition support. Two common reasons for exclusion earlier in matching were failure to find a corresponding line (181,682 segments) and an unconfirmed mission clock (157,522). These counts describe selection. Estimating how often an accepted label is acoustically correct requires listening.
+**Table 2. Proposed versus applied word substitutions among all 31,575 candidates.** Rows count positions at which the historical wording differed from Whisper. Columns count words the machine actually changed. A keep preserves the Whisper word. Punctuation and capitalization do not count as substitutions.
 
-The multiword pilot examined a fixed subset of **4,640 two-word** and **1,717 three-word** candidates, spanning 7.486 hours in total. Across their 14,431 disputed positions, GLM chose the historical word 7,811 times, kept the Whisper word 4,370 times, and abstained 2,250 times. **Zero pilot labels entered the training corpus.** The candidate hours measure what the pilot examined and cannot be added to the training yield.
+| Proposed per clip | 0 applied | 1 applied | 2 applied | 3 applied | Clips |
+|---|---:|---:|---:|---:|---:|
+| 0 (matching words) | 25,288 | 0 | 0 | 0 | 25,288 |
+| 1 | 82 | 4,100 | 0 | 0 | 4,182 |
+| 2 | 440 | 271 | 888 | 0 | 1,599 |
+| 3 | 149 | 57 | 51 | 249 | 506 |
+| **All candidates** | **25,959** | **4,428** | **939** | **249** | **31,575** |
+
+The candidate selection reconciled 35,827 input records. These comprised 29,470 previously selected exact-match or single-disagreement records and 6,357 segments investigated for two or three disagreements. Of those 6,357, 2,105 qualified. The remaining 4,252 each have one recorded exclusion reason. Of these, 1,181 contained an abstention, 8 failed clip timing or boundary checks, 1,359 fell outside the allowed flight window or within a reservation, and 1,704 repeated a mission event already represented. Among the 82 single-disagreement keeps, 23 have no matching historical edition recorded. Listening is needed to establish the wording in every group.
 
 ### Tape-clock agreement with historical timestamps
 
@@ -66,20 +75,14 @@ On this track, nearby anchors yielded predictions for 51 of 58 held-out matches.
 
 ## 4. Planned recognition experiment and limitations
 
-Fine-tune **distil-whisper/distil-large-v3.5** on the training manifest. The primary comparison is the stock distil-large-v3.5 checkpoint. Stock Whisper large-v3 is an optional **evaluation-only** comparison. Freeze the evaluation recordings, references, text normalization, and decoding settings before testing. Choose the adapted checkpoint on validation audio. To isolate the value of the historical corrections, a second distil-large-v3.5 training condition could use the original Whisper words on exactly the same intervals. [Distil-large-v3.5 model card](https://huggingface.co/distil-whisper/distil-large-v3.5) · [Whisper large-v3 model card](https://huggingface.co/openai/whisper-large-v3)
+After human review and approval, fine-tune **distil-whisper/distil-large-v3.5** on the approved examples. The primary comparison is the stock distil-large-v3.5 checkpoint. Stock Whisper large-v3 is an optional **evaluation-only** comparison. Freeze the evaluation recordings, references, text normalization, and decoding settings before testing. Choose the adapted checkpoint on validation audio. To isolate the value of the historical corrections, a second distil-large-v3.5 training condition could use the original Whisper words on exactly the same intervals. [Distil-large-v3.5 model card](https://huggingface.co/distil-whisper/distil-large-v3.5) · [Whisper large-v3 model card](https://huggingface.co/openai/whisper-large-v3)
 
-The fixed Apollo 15 split supplies 272 validation clips (0.187 hours) and 606 test clips (0.419 hours) for independent reference preparation. Its training portion overlaps the combined training corpus. Assisted review shows the proposed text immediately so a reviewer can listen, correct the wording, or flag bad audio quickly. This supports corpus quality control. Model scoring needs references prepared independently from the recordings, including for the 5 validation and 14 test labels that retained Whisper wording without a matching edition.
+The fixed Apollo 15 split supplies 272 validation clips (0.187 hours) and 606 test clips (0.419 hours) for independent reference preparation. Its validation and test intervals are reserved from the candidate dataset. Assisted review shows the proposed text immediately so a reviewer can listen, correct the wording, or flag bad audio quickly. The unified queue can be filtered by the number of applied substitutions. Saving a listening judgment records review evidence. Training approval is a separate step. Model scoring needs references prepared independently from the recordings, including for the 5 validation and 14 test labels that retained Whisper wording without a matching edition.
 
 Report paired word error rates and uncertainty by recording or mission-time block. Count number and callsign errors separately. Because transcript matching favors speech the stock recognizer already handles, also evaluate continuous held-out audio for missed turns and words emitted in silence. On Mission Control loops, distinguish a controller speaking in the foreground from a rebroadcast spacecraft call. The corpus yield and clock measurements above establish neither a recognition gain nor transfer to controller speech.
 
 ## 5. Reproducibility
 
-The public repository contains the corpus-building source and figures. Reconstruction requires the separately obtained audio, historical transcript editions, companion recognition runtime, saved timing and text decisions, and the same review reservations. Preserve recording hashes, native frame bounds, mission event IDs, and split assignments when remapping files. With those inputs in a reproduction workspace, rebuild the fixed Apollo 15 manifests and the combined training export, then decode and check all combined clips.
+The published repository includes source for recognition, historical matching, timing, and clip selection. The audio, reference snapshots, decision receipts, local review application for the unified dataset, and candidate records are held separately. Reconstructing the dataset requires the same frozen inputs and review reservations.
 
-```powershell
-python -B build_dataset.py
-python -B build_flight_training.py --target 100
-python -B training_data.py --dataset dataset/flight --check-clips
-```
-
-The reported training manifest has SHA-256 `d56755a92456766a26b9d2d9f78f291db7a9b67765dcfb7acb17661b5cc80c07`. Remapping audio paths can change that digest. The final build verified the manifest digest, row structure, unique IDs, splits, frame bounds, and source-frame overlaps. Its audio check decoded one clip per represented mission/container combination (15 clips). Full decoding is available through the command above. Neither structural verification nor sample decoding substitutes for an independent hearing of the words. [Manifest and decoding checks](training_data.py)
+Each candidate retains its source checksum and native frame interval, original Whisper text, proposed wording, mission event, and proposed and applied edit counts. Records with word decisions retain their decision identifiers. The build checks the input manifest digests, replays the saved multiword decisions, and reconciles event IDs and overlapping intervals. A separate exclusion ledger identifies withheld records. The canonical candidate manifest has SHA-256 `d7c071114f178f85bbcea13792ace0ec27f2b0a20cf53c82c18a7efc8917ae78`. Its rows are pending review and the local training loader requires explicit human approval. Structural verification and sample audio playback do not measure acoustic correctness.

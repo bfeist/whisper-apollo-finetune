@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="507" viewBox="0 0 920 507" role="img" aria-labelledby="title desc">
 <title id="title">What GLM can change</title>
-<desc id="desc">Two policies restrict GLM to words proposed by the historical transcript. One-word decisions can supply training labels. Two- and three-word decisions remain in the pilot.</desc>
+<desc id="desc">Two policies restrict GLM to words proposed by the historical transcript. Clips with fully decided words enter one review queue after exclusions. Any abstention withholds the clip.</desc>
 <rect x="0" y="0" width="920" height="507" rx="0" fill="#fafaf7" stroke="none" stroke-width="1.5"/>
 <text x="24" y="43" font-family="Arial, Helvetica, sans-serif" font-size="31" font-weight="700" fill="#172f43">What GLM can change</text>
 <text x="24" y="77" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#172f43">The code pairs each disputed Whisper word with a word from a matched historical line.</text>
@@ -25,11 +25,11 @@
 <polyline points="683,345 683,365" fill="none" stroke="#526977" stroke-width="2" stroke-linejoin="round"/>
 <path d="M678,358 L683,365 L688,358" fill="none" stroke="#526977" stroke-width="2"/>
 <rect x="24" y="368" width="426" height="117" rx="7" fill="#e7f1ec" stroke="#a5c9b7" stroke-width="1.5"/>
-<text x="44" y="399" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#21614e">Training corpus</text>
-<text x="44" y="428" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Export eligible replacements and keeps after</text>
-<text x="44" y="453" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">clip and holdout checks. Withhold abstentions.</text>
+<text x="44" y="399" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#21614e">Eligible clip → human review</text>
+<text x="44" y="428" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Keep the original and proposed text together.</text>
+<text x="44" y="453" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Count only words actually replaced.</text>
 <rect x="470" y="368" width="426" height="117" rx="7" fill="#fbefe1" stroke="#dfc4a6" stroke-width="1.5"/>
-<text x="490" y="399" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#8a471c">Separate review pilot</text>
-<text x="490" y="428" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Apply only the selected replacements.</text>
-<text x="490" y="453" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Zero pilot labels enter the training manifest.</text>
+<text x="490" y="399" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#8a471c">Withheld clip</text>
+<text x="490" y="428" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Withhold the clip if any word is unresolved</text>
+<text x="490" y="453" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">or if clip, holdout, or duplicate checks fail.</text>
 </svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="804" viewBox="0 0 920 804" role="img" aria-labelledby="title desc">
 <title id="title">How historical Apollo transcripts guide a one-word correction</title>
-<desc id="desc">Whisper transcribes mission audio and wav2vec aligns the words. Code finds a unique line in a historical transcript using mission time and matching words. Agreement bypasses GLM. For one eligible difference, GLM chooses between two specified words or abstains. Unresolved examples are withheld. Accepted clips retain the audio and word timings.</desc>
+<desc id="desc">Whisper transcribes mission audio and wav2vec aligns the words. Code finds a unique line in a historical transcript using mission time and matching words. Agreement bypasses GLM. For one eligible difference, GLM chooses between two specified words or abstains. Unresolved examples are withheld. Eligible clips join the human review queue with their audio and word timings intact.</desc>
 <rect x="0" y="0" width="920" height="804" rx="0" fill="#fafaf7" stroke="none" stroke-width="1.5"/>
 <text x="24" y="42" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="700" fill="#172f43">How a historical transcript can correct one word</text>
 <rect x="24" y="66" width="426" height="99" rx="7" fill="#eaf3f7" stroke="#a9c7d3" stroke-width="1.5"/>
@@ -48,6 +48,6 @@
 <polyline points="460,695 460,712" fill="none" stroke="#526977" stroke-width="2" stroke-linejoin="round"/>
 <path d="M455,705 L460,712 L465,705" fill="none" stroke="#526977" stroke-width="2"/>
 <rect x="24" y="715" width="872" height="75" rx="7" fill="#e7f1ec" stroke="#a5c9b7" stroke-width="1.5"/>
-<text x="44" y="745" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#21614e">Export machine-labeled clips</text>
-<text x="44" y="773" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Keep eligible text after export checks and holdouts. Audio and word timings stay fixed.</text>
+<text x="44" y="745" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#21614e">Queue the clip for human review</text>
+<text x="44" y="773" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#172f43">Listen to the clip and check the proposed text. No machine decision approves a training label.</text>
 </svg>
