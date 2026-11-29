@@ -112,6 +112,16 @@ An aggregate check of the combined manifest found 23 legacy HGX keeps still mark
 
 The Apollo 15 row in Table 3 comes from the later combined export, which includes additional published material and applies its own review reservations. It is not the training row of Table 2.
 
+### 3.1 A tape-clock match, from phrase to prediction
+
+![Apollo 13 reel 426-AAA track 3: a matching phrase anchors file time to mission time; accepted clock spans and held-out residuals show where interpolation can be used.](docs/figures/figure04_timing_curve.png)
+
+**Figure 4. Apollo 13 reel 426-AAA, track 3.** A distinctive six-word sequence links local Whisper segment time **01:20:07.83** to **GET 125:53:29** in the historical master transcript. Plotting GET minus tape time, relative to the main offset, makes the small variations visible. The display does not imply that every variation is physical tape-speed drift. Separate spans are built from nearby consistent fit anchors; their median offsets in 120-second bins become knots, with linear interpolation between them. A span needs at least three validation anchors and no validation error over 10 seconds. There is no curve extrapolation beyond accepted knots. [Editable SVG](docs/figures/figure04_timing_curve.svg) · [Figure generator](docs/draw_timing_curve.py).
+
+The plotted example was not used to fit or validate the curve. Its predicted GET is about 0.19 seconds earlier than the transcript stamp. Across 58 held-out phrase matches on this track, the nearby-anchor lookup predicted 51; using the curve only when that lookup could not predict brought coverage to 57. All six added predictions were within 1.26 seconds of their transcript stamps. The curve itself predicted 33 anchors; errors on those 33 are plotted. Blank or rejected spans have no curve prediction, but may still have a nearby-anchor lookup.
+
+In a separate early timing study, the same lookup-plus-fallback design increased coverage from **1,729 to 1,803 of 2,196 held-out tape/line observations**. All 74 added predictions were within 10 seconds of the transcript time. These tests measure agreement with the held-out historical transcript stamps on recognizable calls, not independent timecode accuracy, HGX wording, or coverage of long anchorless stretches.
+
 ## 4. Evaluation and limits
 
 ### 4.1 What remains unmeasured
@@ -122,7 +132,7 @@ Conservative matching favors speech the baseline already recognizes and transcri
 
 ### 4.2 Proposed model experiment
 
-Use the existing [listening review implementation](review_transcripts.py) to establish an independent answer key. Listen before inspecting the suggested text, assess complete wording and clip edges, and retain unusable clips in the accounting. Report whole-clip correctness, accepted-edit precision, errors fixed and introduced, and confidence intervals with their denominators. Hand-picked diagnostic cases and random accepted-set samples answer different questions.
+The existing [listening review implementation](review_transcripts.py) is assisted review: it immediately shows the proposed wording. An independent answer key requires reviewers to record and save a blind transcription from audio before revealing either machine reading, then assess clip edges and retain unusable clips in the accounting. The 5 validation and 14 test clips marked as ASR-only legacy keeps are not independently verified by their manifest labels. Report whole-clip correctness, accepted-edit precision, errors fixed and introduced, and confidence intervals with their denominators. Hand-picked diagnostic cases and random accepted-set samples answer different questions.
 
 The proposed first adaptation target is `distil-whisper/distil-large-v3.5`, corresponding to the model family used by the timing pipeline. Compare its adapted weights with the stock parent and stock `openai/whisper-large-v3` on the same frozen, independently checked audio. Select checkpoints and prompt rules on development material, then score the test set once.
 
@@ -146,7 +156,7 @@ The public checkout contains Python source, `review_ui/`, this report, and origi
 
 The loader and builders use Python 3.10+, NumPy, SciPy, and SoundFile. The recorded initial data environment used NumPy 2.0.2, SciPy 1.15.3, and SoundFile 0.13.1; the minibatch integration used PyTorch 2.8.0 and Transformers 4.57.1. These are historical environment observations, not a complete dependency lock. Recognition additionally depends on the companion Apollo 15 runtime, its model weights, faster-whisper, the CTC aligner, FFmpeg, and compatible GPU software.
 
-For a reconstruction, preserve source checksums and frame layouts; reference editions, event IDs, and snapshot digests; recognition settings and receipts; clock-map versions; HGX model, prompt, and decision signatures; review reservations; and exact split manifests. Configure source locations for the reproducing system. Existing combined manifests require audio-location remapping when moved. HGX requires a separately configured compatible endpoint and credentials, which must remain outside public artifacts. Rebuilding from saved decisions can avoid new inference, but changed or missing candidate decisions require an explicit new adjudication run.
+For a reconstruction, preserve source checksums and frame layouts; reference editions, event IDs, and snapshot digests; recognition settings and receipts; clock-map versions; HGX model, prompt, and decision signatures; review reservations; and exact split manifests. Configure source locations for the reproducing system. Existing combined manifests require audio-location remapping when moved. That changes the serialized manifest digest without necessarily changing which examples were selected. Compare reconstructed records by source checksum, frame interval, event ID, label, and split independently of machine paths. HGX requires a separately configured compatible endpoint and credentials, which must remain outside public artifacts. Rebuilding from saved decisions can avoid new inference, but changed or missing candidate decisions require an explicit new adjudication run.
 
 ### 6.2 Offline rebuild and checks with matching local artifacts
 
@@ -177,4 +187,4 @@ The quoted aggregate reports were read on 29 November 2026. The Apollo 15 report
 | Apollo 15 training manifest, digest declared by its report | `5a5536b96697ad2e4a23ce9d9a3e6cc6e8bdd164d7811202c74397af4a96d684` |
 | Crewed-flight training manifest, digest declared by its report | `e2e3db8cd5ce0680e663abbf8d825fc1a5a5d8a63f827eaa1faf0000b75b6bd9` |
 
-Figures 1–2 are original schematics of the linked implementation. Figure 3 is an original plot of the cited export's aggregate hours and counts; Table 3 provides the accessible numerical values. Each figure is supplied as a PNG and an editable SVG under `docs/figures/`. The SVG for Figure 3 retains the unrounded aggregate values in its metadata. No local transcript text or recording content is included.
+Figures 1–2 are original schematics of the linked implementation. Figure 3 is an original plot of the cited export's aggregate hours and counts; Table 3 provides the accessible numerical values. Figure 4 reproduces the saved clock from hash-checked Whisper receipts and the matching historical reference snapshot. Each figure is supplied as a PNG and an editable SVG under `docs/figures/`. The SVG for Figure 3 retains the unrounded aggregate values in its metadata. Apart from the six-word historical example in Figure 4, no transcript text or audio is included.
