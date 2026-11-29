@@ -1,4 +1,4 @@
-# Whisper Apollo Fine-tuning: Building Reference-supported Labels from Mission Audio
+# Whisper Apollo Fine-tuning: Building Traceable Labels from Mission Audio
 
 **Research report · evidence snapshot: 29 November 2026**
 
@@ -60,11 +60,11 @@ HGX is a text-only adjudication step, not an acoustic recognizer or a human answ
 
 ![Decision diagram for exact matching, single-substitution eligibility, and HGX replace, keep, or abstain outcomes.](docs/figures/figure02_hgx_decisions.png)
 
-**Figure 2. Implemented label decisions.** A replacement is a code-generated, source-supported one-for-one word proposal in a segment of at least five comparable tokens. Detected numerical and sensitive-token changes are excluded before adjudication; the prompt also instructs abstention on readback, negation, and call-sign risk. A keep enters the training export only with a matching reference for the complete segment. An abstention or unresolved case supplies no training label. [Editable SVG](docs/figures/figure02_hgx_decisions.svg).
+**Figure 2. Implemented label decisions.** A replacement is a code-generated, source-supported one-for-one word proposal in a segment of at least five comparable tokens. Detected numerical and sensitive-token changes are excluded before adjudication; the prompt also instructs abstention on readback, negation, and call-sign risk. Newly added mission clips with a keep enter the crewed-flight export only with a matching reference for the complete segment. Legacy Apollo 15 imports have exceptions described below. An abstention or unresolved case supplies no training label. [Editable SVG](docs/figures/figure02_hgx_decisions.svg).
 
 The model receives the current wording, proposed substitution, reference readings, speaker, and neighboring recognition as context. Its response selects an existing candidate ID and `replace`, `keep`, or `abstain`; it cannot return an arbitrary sentence or a new timestamp. Code applies a replacement at the permitted word position. In the mission-level path, that token must correspond to one unflagged aligned word. The original frame endpoints remain unchanged.
 
-Decision receipts bind inputs, model identity, and protocol or run signature. The replay audit compares the output with the original recognition and checks the permitted edit and original frames. This establishes edit integrity. It does not establish acoustic correctness. Likewise, the sensitive-token filter is a bounded rule set, not a guarantee that every high-consequence change is detected.
+Decision receipts bind inputs, model identity, and protocol or run signature. The replay audit compares the output with the original recognition and checks the permitted edit and original frames. This establishes edit integrity. It does not establish acoustic correctness. The original Apollo 15 builder can also retain an HGX keep without a matching edition, marking its reference as `asr`. The combined exporter imports eligible legacy training rows before enforcing its stricter reference-support gate on newly added mission clips. Those exceptions remain machine-accepted, not reference-verified. Likewise, the sensitive-token filter is a bounded rule set, not a guarantee that every high-consequence change is detected.
 
 ### 2.4 Splits and leakage controls
 
@@ -85,7 +85,7 @@ Event IDs, recording hashes, and interval checks prevent specific duplicates. Th
 | Test | 606 | 0.41874 |
 | **All splits** | **3,866** | **2.95443** |
 
-Across these three splits, the build reports 3,228 Internet Archive and 638 NARA clips. Label methods comprise 3,472 reference matches, 274 HGX replacements, and 120 reference-supported HGX keeps. These counts describe selection methods, not error rates. They include multiple collections and should not be confused with the 336-candidate Internet Archive adjudication queue alone.
+Across these three splits, the build reports 3,228 Internet Archive and 638 NARA clips. Label methods comprise 3,472 reference matches, 274 HGX replacements, and 120 HGX keeps. Of those keeps, 78 name an archival reference and 42 are marked `reference="asr"`, without an exact supporting edition in the manifest. These counts describe selection methods, not error rates. They include multiple collections and should not be confused with the 336-candidate Internet Archive adjudication queue alone.
 
 ![Horizontal bars of accepted training clip hours for Apollo missions 7 through 17; Apollo 17 has the largest contribution and Apollo 7 has zero exported clips at this snapshot.](docs/figures/figure03_accepted_hours.png)
 
@@ -107,6 +107,8 @@ Across these three splits, the build reports 3,228 Internet Archive and 638 NARA
 | Apollo 16 | 2,480 | 1.934 |
 | Apollo 17 | 6,305 | 5.234 |
 | **Total** | **24,226** | **20.657** |
+
+An aggregate check of the combined manifest found 23 legacy HGX keeps still marked `reference="asr"`. These clips are included in the reported totals; the newer keep gate does not retroactively certify them. They should be independently checked or excluded in a future quality-controlled training build.
 
 The Apollo 15 row in Table 3 comes from the later combined export, which includes additional published material and applies its own review reservations. It is not the training row of Table 2.
 
