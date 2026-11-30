@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apollo transcript search</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; color: #1d1d1f; background: #f6f6f4; }
+  header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ddd; padding: 12px 20px; z-index: 1; }
+  form { display: flex; gap: 8px; max-width: 1100px; margin: 0 auto; }
+  input[type=search] { flex: 1; font-size: 17px; padding: 6px 10px; }
+  select, button { font-size: 15px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 60px; }
+  #status { color: #666; margin: 8px 0; }
+  .hit { background: #fff; border: 1px solid #e2e2e2; border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+  .meta { font-size: 13px; color: #555; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+  .meta code { background: #f0f0ee; padding: 1px 5px; border-radius: 3px; cursor: copy; }
+  .text { margin: 4px 0 0; font-size: 16px; }
+  .whisper { font-size: 13px; color: #8a5a00; }
+  mark { background: #ffe066; padding: 0 1px; }
+  .tag { font-size: 12px; border-radius: 3px; padding: 0 5px; background: #eef; color: #335; }
+  .approx { color: #999; }
+  .ctx { margin: 8px 0 0 10px; border-left: 3px solid #ddd; padding-left: 10px; }
+  .ctx .row { display: flex; gap: 10px; padding: 2px 0; font-size: 14px; }
+  .ctx .row.here { background: #fff7d1; }
+  .ctx .row code { color: #666; font-size: 12px; white-space: nowrap; }
+  button.link { border: 0; background: none; color: #0a58ca; cursor: pointer; padding: 0; font-size: 13px; }
+  #more { display: block; margin: 16px auto; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #333; color: #fff;
+           padding: 6px 12px; border-radius: 4px; opacity: 0; transition: opacity .2s; }
+</style>
+</head>
+<body>
+<header>
+  <form id="form">
+    <input type="search" id="q" placeholder='Search corrected transcripts, e.g. tranquility base · "go for landing" · gimbal*' autofocus>
+    <select id="mission"><option value="">All missions</option></select>
+    <button>Search</button>
+  </form>
+</header>
+<main>
+  <div id="status">Type words to search. Words are ANDed; use "quotes" for phrases and * for prefixes.</div>
+  <div id="results"></div>
+  <button id="more" hidden>More results</button>
+</main>
+<div id="toast"></div>
+<audio id="player"></audio>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const marked = s => esc(s).replace(/\x02/g, "<mark>").replace(/\x03/g, "</mark>");
+let offset = 0, total = 0, current = "";
+
+fetch("/api/missions").then(r => r.json()).then(list => {
+  for (const m of list) $("mission").add(new Option(`Apollo ${m.mission} (${m.recordings} rec.)`, m.mission));
+  const p = new URLSearchParams(location.search);
+  $("q").value = p.get("q") || ""; $("mission").value = p.get("mission") || "";
+  if ($("q").value) run(true);
+});
+
+$("form").onsubmit = e => { e.preventDefault(); run(true); };
+$("mission").onchange = () => $("q").value && run(true);
+$("more").onclick = () => run(false);
+
+async function run(fresh) {
+  if (fresh) {
+    offset = 0; $("results").innerHTML = "";
+    const p = new URLSearchParams({q: $("q").value, mission: $("mission").value});
+    history.replaceState(null, "", "?" + p);
+    current = p.toString();
+  }
+  $("status").textContent = "Searching…";
+  const res = await fetch(`/api/search?${current}&offset=${offset}`);
+  const data = await res.json();
+  if (!res.ok) { $("status").textContent = data.error; return; }
+  total = data.total; offset += data.items.length;
+  $("status").textContent = `${total.toLocaleString()} segments` + (total ? ` · showing ${offset.toLocaleString()}` : "");
+  for (const item of data.items) $("results").append(hit(item));
+  $("more").hidden = offset >= total;
+}
+
+function getLabel(item) {
+  if (!item.get) return "";
+  const title = {transcript: "GET of the matched transcript line", clock: "GET estimated from the tape clock",
+                 curve: "GET interpolated from the tape's clock curve"}[item.get_from];
+  const approx = item.get_from === "transcript" ? "" : "~";
+  return `<span title="${title}">GET <code data-copy="${esc(item.get)}">${approx}${esc(item.get)}</code></span>`;
+}
+
+function hit(item) {
+  const div = document.createElement("div");
+  div.className = "hit";
+  div.innerHTML = `
+    <div class="meta">
+      <b>Apollo ${item.mission}</b>
+      <span>${esc(item.feed)} ${esc(item.reel)}</span>
+      <span title="${esc(item.path)}">File <code data-copy="${esc(item.path)} @ ${esc(item.cue)}">${esc(item.file)} @ ${esc(item.cue)}</code></span>
+      ${getLabel(item)}
+      ${item.speaker ? `<span>${esc(item.speaker)}</span>` : ""}
+      <span class="tag">${esc(item.status)}</span>
+      <button class="link" data-play="1">▶ play</button>
+      <button class="link" data-play="10">▶ ±10 s</button>
+      <button class="link" data-ctx>context</button>
+    </div>
+    <div class="text">${item.marked ? marked(item.marked) : esc(item.text)}</div>
+    ${item.whisper ? `<div class="whisper">Whisper heard: ${esc(item.whisper)}</div>` : ""}`;
+  div.onclick = e => {
+    const t = e.target;
+    if (t.dataset.copy) copy(t.dataset.copy);
+    else if (t.dataset.play) play(item.id, t.dataset.play, t);
+    else if ("ctx" in t.dataset) context(item, div);
+  };
+  return div;
+}
+
+async function context(item, div) {
+  const open = div.querySelector(".ctx");
+  if (open) { open.remove(); return; }
+  const box = document.createElement("div");
+  box.className = "ctx"; box.textContent = "Loading…"; div.append(box);
+  const rows = await (await fetch(`/api/context?id=${item.id}`)).json();
+  box.innerHTML = "";
+  for (const r of rows) {
+    const row = document.createElement("div");
+    row.className = "row" + (r.id === item.id ? " here" : "");
+    row.innerHTML = `<code data-copy="${esc(r.path)} @ ${esc(r.cue)}">${esc(r.cue)}</code>
+      <code>${r.get ? (r.get_from === "transcript" ? "" : "~") + esc(r.get) : ""}</code>
+      <button class="link" data-play="1">▶</button><span>${esc(r.text)}</span>`;
+    row.onclick = e => {
+      if (e.target.dataset.copy) copy(e.target.dataset.copy);
+      else if (e.target.dataset.play) play(r.id, 1, e.target);
+      e.stopPropagation();
+    };
+    box.append(row);
+  }
+}
+
+let playing = null;
+function play(id, pad, button) {
+  const p = $("player");
+  if (playing === button && !p.paused) { p.pause(); return; }
+  if (playing) playing.style.fontWeight = "";
+  playing = button; button.style.fontWeight = "bold";
+  toast("Loading audio…");
+  p.src = `/audio?id=${id}&pad=${pad}`;
+  p.play().then(() => toast("")).catch(() => toast("Audio could not be read"));
+  p.onended = () => { button.style.fontWeight = ""; };
+  p.onerror = () => toast("Audio could not be read. Check the archive share.");
+}
+
+function copy(text) { navigator.clipboard.writeText(text); toast("Copied " + text); }
+let timer;
+function toast(msg) {
+  $("toast").textContent = msg; $("toast").style.opacity = msg ? 1 : 0;
+  clearTimeout(timer); if (msg) timer = setTimeout(() => $("toast").style.opacity = 0, 2500);
+}
+</script>
+</body>
+</html>

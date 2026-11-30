@@ -1,0 +1,220 @@
+{
+  "schema": 2,
+  "pilots": {
+    "15f29f9f89c4e3b9cbb17e01b8bec81d966fe6bfe3fe1140085a1f0149eefa6a": {
+      "snapshot_sha256": "40547894b4f3d4e62e0c9ab04424491bd5d6fb43e6a7041addbdfd56dc220100",
+      "repairs": [
+        {
+          "clip_id": "00569fc791346be68dce45fae36669c6ae0730a34618c1cf33d073c1f1966749",
+          "segment": "sg17/820-AAA/5/50",
+          "source_identity": "07b2080ce782019d",
+          "source_sha256": "30a0523f28fe84a54eea5f0f7336d116618b2e742d7d28e3b02ab4f57c50d363",
+          "sample_rate": 44100,
+          "original_frames": [
+            143445414,
+            143773219
+          ],
+          "proposed_frames": [
+            143444537,
+            143547705
+          ],
+          "target_source": "machine_intended",
+          "target_text": "Yeah, I guess I can see it from here.",
+          "review_evidence": "686101723c62c9740b11eb888098ab6137b010686792b52dfbf811c66bcf4749",
+          "review_revision": 1,
+          "saved_review_sha256": "601c33402d251d16cf3b4bbecb1d07a6d47a4758ca744d44b3042d82cee3f27e",
+          "review_key": "ee256497275aae5f56402debe465a32ac6b47914a6d36fb8a34bc759ee3421f0",
+          "display_order": [
+            "proposed",
+            "original"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:38:30.267885+00:00",
+          "original_wav_sha256": "aaec5d8ee9d52f03395f81cee6cced8eb63071a40c3adf9f775a84ea8d83f89d",
+          "proposed_wav_sha256": "dc9cd0be28312e9d410bfcafa41bd7d5ddac696b412d0f367e52ac0a725378c3"
+        },
+        {
+          "clip_id": "0ded4018392983deef790c4cec8b5257b6ba22c6e48490bd2de4d767515fd437",
+          "segment": "sg8/archive-023-AAA/7/0",
+          "source_identity": "2d8b6f1cebe76db8",
+          "source_sha256": "6759b14db0ac40293dd61ee538affa728a0085002d96b22f6a6f3550b07a856f",
+          "sample_rate": 48000,
+          "original_frames": [
+            202722582,
+            203147166
+          ],
+          "proposed_frames": [
+            202730208,
+            202985862
+          ],
+          "target_source": "human_verified",
+          "target_text": "There's a very new bright impact crater. Should be in the field of view now",
+          "review_evidence": "a7e0e199d3facd13a0f6a691242bef12e9f3a290f87522af6e7eb1bd3940442d",
+          "review_revision": 1,
+          "saved_review_sha256": "0a94919890e773b6338e538b982e710fd5e4c127a9d38092d3fa0108ee79c8f5",
+          "review_key": "b1c430da087cdb2b39fbea2857c74feef24b59b8cdd1f5e007d9cc776387b209",
+          "display_order": [
+            "original",
+            "proposed"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:38:53.241068+00:00",
+          "original_wav_sha256": "b7e999a62ab826350d34a55e31606d603dea9b2075e3fec2afe95af46e1ac109",
+          "proposed_wav_sha256": "a6938670dc893f53ab58c5ff83b5664948c4bcd10ea62fb8876bdf0e88590dad"
+        },
+        {
+          "clip_id": "0e488bc392a61adba8673c9c2cafe79966d5467009b5b6d48cafa9206f057cd7",
+          "segment": "sg14/archive-581A_1of1_Apollo14_DSE/2/1",
+          "source_identity": "a8bcf6d51adac30d",
+          "source_sha256": "c13b2fc6f536fc53692383943e9857a737accf2b1b5cca0aac5f2f470a879f32",
+          "sample_rate": 48000,
+          "original_frames": [
+            58622037,
+            59018089
+          ],
+          "proposed_frames": [
+            58628337,
+            58665912
+          ],
+          "target_source": "human_verified",
+          "target_text": "Ready to go",
+          "review_evidence": "c8d17097d8d4cee7e054947b3b710619b65f108f859e76213ebbee37a84d8463",
+          "review_revision": 1,
+          "saved_review_sha256": "7d9e06fc94558b3b79326b5d2c5f209b16ff27ea2b2ce64645ca30b35be47ff7",
+          "review_key": "5e3138856c9d4e6cfd6bd85bd819c90675681bddade22f351bec114ab665c39a",
+          "display_order": [
+            "original",
+            "proposed"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:38:19.253965+00:00",
+          "original_wav_sha256": "af7caad358fd492021512bb13fdf36a0803ee953040355f223a7e243e56923b1",
+          "proposed_wav_sha256": "4c32c797da2496f45a91c4f113cbdb9f7402b38101862e0b7eef7caafe814111"
+        },
+        {
+          "clip_id": "4763821e0331157b2a1815163caaf0fb5e2357529e47edb56c6dd2dec6ec4261",
+          "segment": "sg_nara/654-AAA/23/12",
+          "source_identity": "e169123d83773202",
+          "source_sha256": "c8b77a77a138fa63defa199e27e5f1908048c118e9f1b819760421283e64ac90",
+          "sample_rate": 44100,
+          "original_frames": [
+            612625659,
+            612843702
+          ],
+          "proposed_frames": [
+            612625216,
+            612706975
+          ],
+          "target_source": "human_verified",
+          "target_text": "Roger, you don't have to do it tomorrow night that way though.",
+          "review_evidence": "1cbb117c8ecb737ed47736ebd07ef62943c2db5485879f55bd10ca96e0f69016",
+          "review_revision": 1,
+          "saved_review_sha256": "410073b190a71a9498e5f0f00b7e4643359a4819db3f50cd29cf7e0fe0c34449",
+          "review_key": "b783acd248d7290a2c56ab91879e844f76b5adbc04fcb8b273a5bca9effd287f",
+          "display_order": [
+            "original",
+            "proposed"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:39:03.242784+00:00",
+          "original_wav_sha256": "c66750a28d9a526709e83d84479d4ce56610cded245720156fc18c6d87babc06",
+          "proposed_wav_sha256": "f2f0dbb67a28b2394e29a4fc93132b241677e4b00814a28597b5d7e450ce807a"
+        },
+        {
+          "clip_id": "6af38ae2fdad1910ad499216651dc516337f9c5c803131cca200ac28bc870507",
+          "segment": "sg15/582-AAA/11/42",
+          "source_identity": "5e4a4cf55700ed75",
+          "source_sha256": "66925e7ae456abae5a7fcdbe8e4ccfdfb92584c09f0d7a0cc97b94fcafe6dc26",
+          "sample_rate": 48000,
+          "original_frames": [
+            327450953,
+            327688782
+          ],
+          "proposed_frames": [
+            327448551,
+            327507645
+          ],
+          "target_source": "human_verified",
+          "target_text": "Okay, Dave, that sounds good.",
+          "review_evidence": "e4e1ac7f2b196f3811da89d6cd4ea63f093e5e7bd548a5a532f41258e67885ad",
+          "review_revision": 1,
+          "saved_review_sha256": "dad16d5dc89144743e602e90b7cd2102cefe05bcaed67ff2be00642cd54b744b",
+          "review_key": "572146e249cee62f5c9749937ee4ff26877e4af21198a5c936909dabfa70a761",
+          "display_order": [
+            "proposed",
+            "original"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:38:43.340694+00:00",
+          "original_wav_sha256": "2f68341048dd87f9d18059edf9dc301786f146e54be1eeaaf848a5e8ee2baa38",
+          "proposed_wav_sha256": "9a1dc652c2dc58d6632d85c021b3290b797edd25c5962393cc65ab96f94be0b9"
+        },
+        {
+          "clip_id": "c4cc3e7f7f2c8221d30a4fa27a69108d008bb9b8385222884a20a59356410a3d",
+          "segment": "sg13/418-AAA-tr5/19/20",
+          "source_identity": "b96325ea768830a8",
+          "source_sha256": "832f96eb6421492dac6594ca84a78ae262195de18d4e8cbfd5c4a7941159d6e9",
+          "sample_rate": 16000,
+          "original_frames": [
+            185233805,
+            185490318
+          ],
+          "proposed_frames": [
+            185461220,
+            185490143
+          ],
+          "target_source": "machine_intended",
+          "target_text": "No matter what I do, I can't stop that.",
+          "review_evidence": "39f1e2debf068b9e957b2db10a7b7abd24d2e986ee34fc0ee55b0809a4e737d0",
+          "review_revision": 2,
+          "saved_review_sha256": "2a4340aabffa3de885f245d554e1276f624f2fafacb36eb6c43854009295a5fd",
+          "review_key": "584f49328c01c8a24d5abeb80f1e5f605b1c42039e3ed606760395a5b0caa320",
+          "display_order": [
+            "proposed",
+            "original"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:37:42.702180+00:00",
+          "original_wav_sha256": "4a40845fd7fe18b01d0a376a895ac32b0ac7695e071a249bec8fd2b3df09d94f",
+          "proposed_wav_sha256": "8041ffdcceeae53658e3167a1185dcbb33c015de4cec14116bd1e1ab7aa20a88"
+        },
+        {
+          "clip_id": "c6e7910e18e55b6a6c1dbb383aede3d64b10c39d999828b209408dce626b9545",
+          "segment": "sg12/archive-362-AAA/11/2",
+          "source_identity": "35664e980245cb38",
+          "source_sha256": "b3ea41bec111dd2bc80b9350f4fc5b13b72bc353b8dc343542403d444f9da9f5",
+          "sample_rate": 48000,
+          "original_frames": [
+            318067041,
+            318400338
+          ],
+          "proposed_frames": [
+            318255744,
+            318401214
+          ],
+          "target_source": "machine_intended",
+          "target_text": "You haven't opened anything? You got any of the vents open down there, Al?",
+          "review_evidence": "cbc7d0968646eae06d1ff0b9026709352d279c244ac22d8b4c01fce91445d991",
+          "review_revision": 1,
+          "saved_review_sha256": "8127baa0e2acbd2132fa9646941891e40f572076dd3f3e299b1f06e0afe1e2e7",
+          "review_key": "5900b98a1562f2f1b7710085eaec659ba989287111f06d04e1bfb303df40f14e",
+          "display_order": [
+            "proposed",
+            "original"
+          ],
+          "verdict": "proposed",
+          "verdict_revision": 1,
+          "verdict_saved_at": "2026-11-29T23:38:37.648805+00:00",
+          "original_wav_sha256": "822ac758b9e13f89adfc2b58fc047cbeb309f5cc7b741919be26f4a76c3edced",
+          "proposed_wav_sha256": "0a10e5ebabccc0c371a0da7208ea4f93e85041f36dd188c83ef1f37915b7e194"
+        }
+      ]
+    }
+  }
+}

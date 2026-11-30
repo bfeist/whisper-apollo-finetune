@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apollo Answer Key</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/waveform.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="title-group">
+        <div class="eyebrow">APOLLO WHISPER FINE-TUNING</div>
+        <h1>Build the answer key</h1>
+        <p class="muted">Listen to a small random sample of each kind of automatic label, decide which kinds to train on, then rebuild the training export. Your wording becomes training data. Clips with flagged audio stay out of training.</p>
+      </div>
+      <div class="header-actions">
+        <a class="button secondary" href="/recordings">Browse mission recordings</a>
+        <a class="button primary" href="/api/verified.jsonl" download>Download verified clips</a>
+        <a class="button secondary" href="/api/feedback.jsonl" download>Raw review log</a>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="panel steps" aria-labelledby="step-heading">
+      <ol id="steps" class="step-list"></ol>
+      <div class="step-now">
+        <p id="step-eyebrow" class="eyebrow">NEXT STEP</p>
+        <h2 id="step-heading">Loading…</h2>
+        <p id="step-detail" class="muted"></p>
+        <div id="step-command" class="step-command" hidden>
+          <code id="step-command-text"></code>
+          <button type="button" id="copy-command" class="secondary">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="progress-band" aria-label="Progress">
+      <div class="panel overall" aria-labelledby="overall-count">
+        <h2 id="overall-count">Loading progress…</h2>
+        <p id="overall-detail" class="muted"></p>
+        <ul id="label-types" class="label-types"></ul>
+      </div>
+      <div class="panel quality" aria-labelledby="quality-heading">
+        <h2 id="quality-heading">How the check works</h2>
+        <p id="check-rules" class="muted small"></p>
+        <p id="audio-quality-detail" class="small"></p>
+        <p id="quality-detail" class="muted"></p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <div>
+        <p id="clip-message" role="status" class="panel clip-message">Loading the first clip…</p>
+        <article id="clip" class="panel clip" aria-labelledby="clip-title" hidden>
+          <div class="clip-header">
+            <div>
+              <p id="clip-mission" class="eyebrow"></p>
+              <h2 id="clip-title"></h2>
+            </div>
+            <span id="clip-badge" class="badge" hidden></span>
+          </div>
+          <section class="audio-section" aria-label="Clip audio">
+            <canvas id="waveform" aria-hidden="true"></canvas>
+            <div class="audio-controls">
+              <button type="button" id="play" class="primary">Play</button>
+              <label class="seek-label"><span class="visually-hidden">Audio position</span>
+                <input id="seek" type="range" min="0" max="1" value="0" step="0.01" disabled>
+              </label>
+              <span id="clock" class="clock"></span>
+              <button type="button" id="slow" class="secondary" aria-pressed="false">Slow</button>
+              <button type="button" id="context" class="secondary" aria-pressed="false">With context</button>
+            </div>
+            <p id="audio-message" class="muted" aria-live="polite"></p>
+            <audio id="player" preload="none"></audio>
+          </section>
+
+          <form id="review" class="review-section" aria-labelledby="transcript-label">
+            <label id="transcript-label" for="transcript">What was said</label>
+            <textarea id="transcript" rows="3" maxlength="4000" spellcheck="false" autocomplete="off"></textarea>
+            <p class="muted hint">You can skip hesitation sounds like “um”, “uh” and “ah”. Keep meaningful replies like “uh-huh”, false starts and repeated words.</p>
+            <ul id="alternatives" class="alternatives"></ul>
+            <p id="label-source" class="muted small"></p>
+            <div class="clip-assessment">
+              <label for="audio-issue">Clip audio</label>
+              <select id="audio-issue"></select>
+              <label for="note">Review note (optional)</label>
+              <input id="note" maxlength="4000" placeholder="What needs recutting or rechecking?">
+            </div>
+            <div class="actions">
+              <button type="submit" id="save" class="primary">Confirm</button>
+              <button type="button" id="unusable-toggle" class="secondary" aria-expanded="false" aria-controls="unusable">Can't use this clip</button>
+              <button type="button" id="skip" class="link">Skip for now</button>
+            </div>
+            <div id="unusable" class="unusable" hidden>
+              <p class="muted">Choose the problem if you can’t reliably transcribe the clip. If you can, use Clip audio above and save the transcript too.</p>
+              <div id="reasons" class="reasons"></div>
+            </div>
+            <p id="save-message" role="status"></p>
+            <p class="muted small shortcuts"><kbd>Enter</kbd> save · <kbd>Ctrl</kbd>+<kbd>Space</kbd> play/pause · <kbd>Esc</kbd> replay from the start · <kbd>Shift</kbd>+<kbd>Enter</kbd> skip</p>
+          </form>
+        </article>
+
+        <article id="complete" class="panel complete" hidden>
+          <p class="eyebrow">CHECK COMPLETE</p>
+          <h2 id="complete-heading">Every label type has a result</h2>
+          <p id="complete-detail" class="muted"></p>
+          <div class="actions">
+            <a class="button primary" href="/api/verified.jsonl" download>Download verified clips</a>
+            <button type="button" id="clear-skipped" class="secondary" hidden>Show skipped clips</button>
+            <button type="button" id="extend" class="secondary">Keep listening</button>
+          </div>
+        </article>
+      </div>
+
+      <aside class="panel recent" aria-labelledby="recent-heading">
+        <h2 id="recent-heading">Recently saved</h2>
+        <p class="muted small">Select a clip to listen again or change it.</p>
+        <ol id="recent-items"></ol>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
