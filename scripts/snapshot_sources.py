@@ -48,25 +48,41 @@ def snapshot(repos, timing):
         inventory.append({"path": dest.relative_to(INPUTS).as_posix(), "origin": str(source.resolve()),
                           "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
 
+    processing = repos / "AIRT-data-processing"
+    if not processing.is_dir():
+        processing = repos / "Apollo_15"
+    missions = processing / "MISSION_DATA"
     legacy = {
         "11": ("Apollo_11", ["A11_merged_utterances.csv"]),
         "13": ("Apollo_13", ["A13_utterances.csv", "flight-director-loop.txt"]),
         "17": ("Apollo17.org", ["A17 master TEC and PAO utterances.csv"]),
     }
     for mission, (project, names) in legacy.items():
+        data = missions / mission
+        if not data.is_dir():
+            data = repos / project / "MISSION_DATA"
         for name in names:
-            copy(repos / project / "MISSION_DATA" / name, Path(mission) / name)
+            copy(data / name, Path(mission) / name)
     for mission in ("11", "13"):
-        copy(repos / f"Apollo_{mission}" / "_website/_webroot" / mission / "MOCRviz/data/tape_ranges.csv",
-             Path(mission) / "tape_ranges.csv")
-    base = repos / "Apollo_15"
+        tape_ranges = Path(mission) / "MOCRviz/data/tape_ranges.csv"
+        roots = (repos / "AiRT2/public", repos / "apolloinrealtime.org/public",
+                 repos / f"Apollo_{mission}" / "_website/_webroot")
+        source = next((root / tape_ranges for root in roots if (root / tape_ranges).is_file()), None)
+        if source is None:
+            raise FileNotFoundError(f"Missing {tape_ranges} in {roots}")
+        copy(source, Path(mission) / "tape_ranges.csv")
+    data = missions / "15"
+    catalog = data / "catalog"
+    if not data.is_dir():
+        data = missions
+        catalog = processing / "catalog"
     for name in ("sg/sg_anchors.tsv", "scraped_data/utterance_events.tsv", "scraped_data/journal_afj.tsv",
                  "scraped_data/journal_alsj.tsv", "review/wording.tsv"):
-        copy(base / ".local/mission_data" / name, Path("15") / name)
+        copy(processing / ".local/mission_data" / name, Path("15") / name)
     for name in ("sg_reels.tsv", "review/wording_choices.tsv"):
-        copy(base / "MISSION_DATA" / name, Path("15") / name)
-    copy(base / "catalog/sg_drift/sg_drift_maps.json", Path("15/sg/sg_drift_maps.json"))
-    copy(base / "catalog/nara_voice/nara_voice_offsets.json", Path("15/sg/nara_voice_offsets.json"))
+        copy(data / name, Path("15") / name)
+    copy(catalog / "sg_drift/sg_drift_maps.json", Path("15/sg/sg_drift_maps.json"))
+    copy(catalog / "nara_voice/nara_voice_offsets.json", Path("15/sg/nara_voice_offsets.json"))
     for setting in sorted({r["asr_settings_id"] for r in rows(INPUTS / "15/sg_reels.tsv")}):
         copy(timing / setting / "settings.json", Path("15/timing") / setting / "settings.json")
     for r in rows(INPUTS / "15/sg_reels.tsv"):
