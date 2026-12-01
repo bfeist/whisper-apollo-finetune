@@ -28,7 +28,7 @@ def settings():
             k, v = line.split("=", 1)
             values[k.strip()] = v.strip().strip('"').strip("'")
     values.update({k: v for k, v in os.environ.items() if k.startswith("HGX_")})
-    return values["HGX_URL"].rstrip("/"), values["HGX_API_KEY"], values.get("HGX_MODEL", "LLM-Alpha-512K")
+    return values["HGX_URL"].rstrip("/"), values["HGX_API_KEY"], values.get("HGX_MODEL", "thinkingmachines/Inkling-2-Small")
 
 
 def request_json(prompt, schema, system=SYSTEM):

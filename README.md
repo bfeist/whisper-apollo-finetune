@@ -26,7 +26,7 @@ The recognizer uses English distil-large-v3.5 with beam size 1, batch size 16, a
 
 ### Resolving disagreements without changing the recording
 
-For a single disputed word, the matcher requires at least five comparable words in the segment. For two or three, it requires a unique time-matched line, at least five unchanged words, and disagreements at no more than 30% of positions. Each proposed change must map to an aligned, unflagged word. Rules screen numerical and sensitive wording changes. The model is instructed to abstain on uncertain callsigns, negations, and readbacks. [Decision rules and model prompt](scripts/hgx_edits.py) · [One-word replay checks](scripts/sg_hgx.py) · [GLM 5.3 Flash model card](https://huggingface.co/zai-org/GLM-5.3-Flash)
+For a single disputed word, the matcher requires at least five comparable words in the segment. For two or three, it requires a unique time-matched line, at least five unchanged words, and disagreements at no more than 30% of positions. Each proposed change must map to an aligned, unflagged word. Rules screen numerical and sensitive wording changes. The model is instructed to abstain on uncertain callsigns, negations, and readbacks. [Decision rules and model prompt](scripts/hgx_edits.py) · [One-word replay checks](scripts/sg_hgx.py) · HGX model `thinkingmachines/Inkling-2-Small`
 
 ![One, two, or three disputed words receive fixed replace, keep, or abstain decisions. An abstention withholds the clip. Eligible wording goes into one human review queue.](docs/figures/figure02_hgx_decisions.png)
 
